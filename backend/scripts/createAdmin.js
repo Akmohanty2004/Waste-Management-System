@@ -1,36 +1,35 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+const path = require('path');
 const dotenv = require('dotenv');
+const mongoose = require('mongoose');
+const connectDB = require('../config/db');
 const User = require('../models/User');
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '../.env') });
 
 const createAdminUser = async () => {
   try {
-    // Connect to MongoDB
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('✅ Connected to MongoDB');
+    await connectDB();
 
-    // Check if admin already exists
-    const adminExists = await User.findOne({ email: 'ashiskumarmohanty738@gmail.com' });
-    
+    const adminEmail = process.env.ADMIN_EMAIL || 'ashiskumarmohanty738@gmail.com';
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Ashis@2004';
+    const adminName = process.env.ADMIN_NAME || 'Ashis Kumar Mohanty';
+
+    const adminExists = await User.findOne({ email: adminEmail });
+
     if (adminExists) {
       console.log('⚠️ Admin user already exists!');
       console.log('📧 Email:', adminExists.email);
       console.log('👤 Name:', adminExists.name);
       console.log('👑 Role:', adminExists.role);
+      await mongoose.connection.close();
       process.exit(0);
     }
 
-    // Hash the password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash('Ashis@2004', salt);
-
-    // Create admin user with correct name
+    // Pass plain password so UserSchema.pre('save') hashes it once
     const admin = await User.create({
-      name: 'Ashis Kumar Mohanty',  // Admin name
-      email: 'ashiskumarmohanty738@gmail.com',
-      password: hashedPassword,
+      name: adminName,
+      email: adminEmail,
+      password: adminPassword,
       role: 'admin',
       walletBalance: 0,
       totalEarned: 0,
@@ -47,14 +46,12 @@ const createAdminUser = async () => {
     });
 
     console.log('\n✅ Admin user created successfully!');
-    console.log('=====================================');
-    console.log('👤 Name: Ashis Kumar Mohanty');
-    console.log('📧 Email: ashiskumarmohanty738@gmail.com');
-    console.log('🔑 Password: Ashis@2004');
-    console.log('👑 Role: Admin');
+    console.log('👤 Name:', admin.name);
+    console.log('📧 Email:', admin.email);
+    console.log('👑 Role:', admin.role);
     console.log('🆔 User ID:', admin._id);
-    console.log('=====================================\n');
-    
+
+    await mongoose.connection.close();
     process.exit(0);
   } catch (error) {
     console.error('❌ Error creating admin user:', error.message);

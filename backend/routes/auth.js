@@ -16,11 +16,21 @@ const generateToken = (id) => {
 // @access  Public
 router.post('/register', async (req, res) => {
   try {
-    console.log('Register request:', req.body);
     const { name, email, password, role, phoneNumber, address } = req.body;
 
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide name, email and password',
+        reason: 'Missing required fields'
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const assignedRole = role === 'cleaner' ? 'cleaner' : 'user';
+
     // Check if user exists
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({
         success: false,
@@ -31,13 +41,14 @@ router.post('/register', async (req, res) => {
 
     // Create user
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      role: role || 'user',
-      phoneNumber,
-      address,
+      role: assignedRole,
+      phoneNumber: phoneNumber || '',
+      address: address || '',
       walletBalance: 0,
+      points: 0,
       totalEarned: 0,
       totalSpent: 0,
       completedJobs: 0
@@ -54,6 +65,7 @@ router.post('/register', async (req, res) => {
         email: user.email,
         role: user.role,
         walletBalance: user.walletBalance,
+        points: user.points || 0,
         totalEarned: user.totalEarned,
         totalSpent: user.totalSpent,
         phoneNumber: user.phoneNumber,
@@ -63,9 +75,10 @@ router.post('/register', async (req, res) => {
     });
   } catch (error) {
     console.error('Register error:', error);
-    res.status(500).json({
+    const status = error.name === 'ValidationError' ? 400 : 500;
+    res.status(status).json({
       success: false,
-      message: 'Server error',
+      message: error.name === 'ValidationError' ? error.message : 'Server error',
       error: error.message
     });
   }
@@ -76,7 +89,6 @@ router.post('/register', async (req, res) => {
 // @access  Public
 router.post('/login', async (req, res) => {
   try {
-    console.log('Login request:', req.body);
     const { email, password, role } = req.body;
 
     // Validate email & password
@@ -88,8 +100,10 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+
     // Check for user
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
     if (!user) {
       return res.status(401).json({
@@ -130,6 +144,7 @@ router.post('/login', async (req, res) => {
         email: user.email,
         role: user.role,
         walletBalance: user.walletBalance || 0,
+        points: user.points || 0,
         totalEarned: user.totalEarned || 0,
         totalSpent: user.totalSpent || 0,
         phoneNumber: user.phoneNumber,
@@ -270,15 +285,113 @@ router.get('/me', protect, async (req, res) => {
   }
 });
 
-// Add admin user on startup (run once)
-const createAdminUser = async () => {
+// @route   POST /api/auth/logout
+// @desc    Logout user (stateless JWT acknowledgement)
+// @access  Public
+router.post('/logout', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Logged out successfully'
+  });
+});
+
+// @route   PUT /api/auth/update-profile
+// @desc    Update current user profile
+// @access  Private
+router.put('/update-profile', protect, async (req, res) => {
   try {
-    const adminExists = await User.findOne({ email: 'ashiskumarmohanty738@gmail.com' });
+    const { name, phoneNumber, address, bio } = req.body;
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (name !== undefined && name.trim().length >= 2) user.name = name.trim();
+    if (phoneNumber !== undefined) user.phoneNumber = phoneNumber;
+    if (address !== undefined) user.address = address;
+    if (bio !== undefined) user.bio = bio;
+
+    await user.save();
+
+    const updatedUser = await User.findById(req.user.id);
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: updatedUser
+    });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+});
+
+// @route   POST /api/auth/change-password
+// @desc    Change user password
+// @access  Private
+router.post('/change-password', protect, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide current password and a new password of at least 6 characters'
+      });
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    const isMatch = await user.matchPassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Current password is incorrect'
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Password updated successfully'
+    });
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+});
+
+// Seed default admin user after database connects
+const ensureAdminUser = async () => {
+  try {
+    const adminEmail = process.env.ADMIN_EMAIL || 'ashiskumarmohanty738@gmail.com';
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Ashis@2004';
+    const adminName = process.env.ADMIN_NAME || 'Ashis Kumar Mohanty';
+
+    const adminExists = await User.findOne({ email: adminEmail });
     if (!adminExists) {
       await User.create({
-        name: 'Ashis Kumar Mohanty',
-        email: 'ashiskumarmohanty738@gmail.com',
-        password: 'Ashis@2004',
+        name: adminName,
+        email: adminEmail,
+        password: adminPassword,
         role: 'admin',
         walletBalance: 0,
         totalEarned: 0,
@@ -287,11 +400,10 @@ const createAdminUser = async () => {
       console.log('Admin user created successfully');
     }
   } catch (error) {
-    console.error('Error creating admin:', error);
+    console.error('Error creating admin:', error.message);
   }
 };
 
-// Call this when server starts
-createAdminUser();
+router.ensureAdminUser = ensureAdminUser;
 
 module.exports = router;

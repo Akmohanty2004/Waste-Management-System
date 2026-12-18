@@ -1,19 +1,41 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Doughnut, Bar } from 'react-chartjs-2';
+import {
+  Camera,
+  CheckCircle2,
+  XCircle,
+  Star,
+  Wallet,
+  RefreshCw,
+  FileText,
+  Sparkles,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  useWasteStats,
+  usePendingVerification,
+  useWasteReports,
+  useRejectedJobs,
+  useCompletedJobs,
+  useAddMoneyMutation,
+  useCancelReportMutation,
+  useVerifyJobMutation,
+  useCancelRejectionMutation,
+  useRateJobMutation,
+} from '../hooks/useWasteQueries';
 import PointsRedeem from '../components/PointsRedeem';
+import CleanupFunnel from '../components/CleanupFunnel';
+import DataTable from '../components/DataTable';
+import { AnimatedPage, MotionCard, AnimatedNumber, GlassModal } from '../components/MotionPrimitives';
+import { DashboardSkeleton } from '../components/Skeletons';
 import './Dashboard.css';
 
 const ReporterDashboard = () => {
-  const { user, setUser } = useAuth();
+  const { user, setUser, refreshUserData } = useAuth();
   const navigate = useNavigate();
-  const [stats, setStats] = useState(null);
-  const [pendingVerification, setPendingVerification] = useState([]);
-  const [recentReports, setRecentReports] = useState([]);
-  const [rejectedJobs, setRejectedJobs] = useState([]);
-  const [completedJobs, setCompletedJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
+
   const [showAddMoney, setShowAddMoney] = useState(false);
   const [addAmount, setAddAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -28,186 +50,93 @@ const ReporterDashboard = () => {
   const [ratingComment, setRatingComment] = useState('');
   const [hoverRating, setHoverRating] = useState(0);
 
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 30000);
-    return () => clearInterval(interval);
-  }, []);
+  const isReporter = user?.role === 'user';
+  const { data: stats, isLoading: statsLoading, isFetching, refetch: refetchStats } = useWasteStats(isReporter);
+  const { data: pendingVerification = [] } = usePendingVerification(isReporter);
+  const { data: recentReports = [], isLoading: reportsLoading } = useWasteReports(isReporter);
+  const { data: rejectedJobs = [] } = useRejectedJobs(isReporter);
+  const { data: completedJobs = [] } = useCompletedJobs(isReporter);
+
+  const addMoneyMutation = useAddMoneyMutation();
+  const cancelReportMutation = useCancelReportMutation();
+  const verifyJobMutation = useVerifyJobMutation();
+  const cancelRejectionMutation = useCancelRejectionMutation();
+  const rateJobMutation = useRateJobMutation();
 
   useEffect(() => {
-    if (user) {
+    if (stats?.userStats?.walletBalance !== undefined) {
+      setWalletBalance(stats.userStats.walletBalance);
+    } else if (user) {
       setWalletBalance(user.walletBalance || 0);
     }
-  }, [user]);
+  }, [user, stats]);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      console.log('=== FETCHING REPORTER DATA ===');
-      
-      const [statsRes, pendingRes, reportsRes, rejectedRes, completedRes] = await Promise.all([
-        axios.get('/waste/stats'),
-        axios.get('/waste/reports/pending-verification'),
-        axios.get('/waste/reports'),
-        axios.get('/waste/jobs/rejected'),
-        axios.get('/waste/jobs/completed')
-      ]);
-
-      if (statsRes.data.success) {
-        setStats(statsRes.data.data);
-        console.log('Stats loaded:', statsRes.data.data);
-      }
-      
-      if (pendingRes.data.success) {
-        setPendingVerification(pendingRes.data.data);
-        console.log('Pending verification:', pendingRes.data.data.length);
-      }
-      
-      if (reportsRes.data.success) {
-        setRecentReports(reportsRes.data.data);
-        console.log('Recent reports:', reportsRes.data.data.length);
-      }
-      
-      if (rejectedRes.data.success) {
-        setRejectedJobs(rejectedRes.data.data);
-        console.log('Rejected jobs:', rejectedRes.data.data.length);
-      }
-      
-      if (completedRes.data.success) {
-        setCompletedJobs(completedRes.data.data);
-        console.log('Completed jobs:', completedRes.data.data.length);
-      }
-      
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      setMessage('Failed to load dashboard data');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const refreshUserData = async () => {
-    try {
-      console.log('Refreshing user data...');
-      const response = await axios.get('/auth/me');
-      if (response.data.success) {
-        const updatedUser = { ...user, ...response.data.data };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        if (setUser) setUser(updatedUser);
-        setWalletBalance(updatedUser.walletBalance);
-        console.log('User data refreshed. New balance:', updatedUser.walletBalance);
-      }
-    } catch (error) {
-      console.error('Error refreshing user data:', error);
+  const showBanner = (text, type = 'success') => {
+    setMessage(text);
+    setMessageType(type);
+    if (type === 'success') {
+      setTimeout(() => setMessage(''), 3500);
     }
   };
 
   const handleAddMoney = async () => {
-    if (!addAmount || addAmount <= 0) {
-      setMessage('Please enter a valid amount');
-      setMessageType('error');
+    if (!addAmount || Number(addAmount) <= 0) {
+      showBanner('Please enter a valid amount', 'error');
       return;
     }
 
     try {
-      const response = await axios.post('/auth/add-money', { amount: Number(addAmount) });
-      if (response.data.success) {
-        const updatedUser = { ...user, walletBalance: response.data.walletBalance };
+      const data = await addMoneyMutation.mutateAsync(Number(addAmount));
+      if (data.success) {
+        const updatedUser = { ...user, walletBalance: data.walletBalance };
         localStorage.setItem('user', JSON.stringify(updatedUser));
         if (setUser) setUser(updatedUser);
-        setWalletBalance(response.data.walletBalance);
-        setMessage(`✅ ${formatCurrency(addAmount)} added successfully!`);
-        setMessageType('success');
+        setWalletBalance(data.walletBalance);
+        showBanner(`✅ ${formatCurrency(addAmount)} added successfully!`, 'success');
         setAddAmount('');
         setShowAddMoney(false);
-        fetchData();
-        setTimeout(() => setMessage(''), 3000);
+        await refreshUserData();
       }
     } catch (error) {
-      setMessage(error.response?.data?.message || 'Failed to add money');
-      setMessageType('error');
+      showBanner(error.response?.data?.message || 'Failed to add money', 'error');
     }
   };
 
-  // Function to cancel a pending report before acceptance
   const handleCancelReport = async (reportId) => {
     if (!window.confirm('Are you sure you want to cancel this report? The money will be refunded to your wallet.')) {
       return;
     }
-
-    setLoading(true);
     try {
-      console.log('Cancelling report:', reportId);
-      const response = await axios.put(`/waste/report/${reportId}/cancel`);
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
-        
-        // Update user context with new wallet balance
-        const updatedUser = { ...user, walletBalance: response.data.walletBalance };
+      const data = await cancelReportMutation.mutateAsync(reportId);
+      if (data.success) {
+        const updatedUser = { ...user, walletBalance: data.walletBalance };
         localStorage.setItem('user', JSON.stringify(updatedUser));
         if (setUser) setUser(updatedUser);
-        setWalletBalance(response.data.walletBalance);
-        
-        // Refresh data to remove cancelled report
-        await fetchData();
-        
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to cancel report');
-        setMessageType('error');
+        setWalletBalance(data.walletBalance);
+        showBanner(data.message, 'success');
+        await refreshUserData();
       }
     } catch (error) {
-      console.error('Cancel report error:', error);
-      setMessage(error.response?.data?.message || 'Failed to cancel report');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Failed to cancel report', 'error');
     }
   };
 
   const handleVerify = async (jobId, approved) => {
-    setLoading(true);
     try {
-      console.log('Sending verification:', { jobId, approved, comment: verificationComment });
-      
-      const response = await axios.post(`/waste/report/${jobId}/verify`, {
+      const data = await verifyJobMutation.mutateAsync({
+        jobId,
         approved,
-        comment: verificationComment
+        comment: verificationComment,
       });
-      
-      console.log('Verification response:', response.data);
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
+      if (data.success) {
+        showBanner(data.message, 'success');
         setSelectedJob(null);
         setVerificationComment('');
-        
         await refreshUserData();
-        await fetchData();
-        
-        if (!approved) {
-          setActiveTab('rejected');
-          setMessage('Job rejected! Money refunded to your wallet.');
-        } else {
-          setActiveTab('completed');
-          setMessage('Job approved! Payment released to cleaner.');
-        }
-        
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Verification failed');
-        setMessageType('error');
+        setActiveTab(approved ? 'completed' : 'rejected');
       }
     } catch (error) {
-      console.error('Verification error details:', error);
-      setMessage(error.response?.data?.message || error.message || 'Verification failed');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Verification failed', 'error');
     }
   };
 
@@ -215,210 +144,436 @@ const ReporterDashboard = () => {
     if (!window.confirm('Are you sure you want to cancel this rejection? This will release the payment to the cleaner.')) {
       return;
     }
-
-    setLoading(true);
     try {
-      console.log('Cancelling rejection for job:', reportId);
-      const response = await axios.post(`/waste/report/${reportId}/cancel-rejection`);
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
+      const data = await cancelRejectionMutation.mutateAsync(reportId);
+      if (data.success) {
+        showBanner(data.message, 'success');
         await refreshUserData();
-        await fetchData();
         setActiveTab('completed');
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to cancel rejection');
-        setMessageType('error');
       }
     } catch (error) {
-      console.error('Cancel rejection error:', error);
-      setMessage(error.response?.data?.message || 'Failed to cancel rejection');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Failed to cancel rejection', 'error');
     }
   };
 
   const handleSubmitRating = async () => {
     if (rating === 0) {
-      setMessage('Please select a rating');
-      setMessageType('error');
+      showBanner('Please select a rating', 'error');
       return;
     }
-
-    setLoading(true);
     try {
-      const response = await axios.post(`/waste/report/${selectedCompletedJob._id}/rate`, {
+      const data = await rateJobMutation.mutateAsync({
+        jobId: selectedCompletedJob._id,
         rating,
-        comment: ratingComment
+        comment: ratingComment,
       });
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
+      if (data.success) {
+        showBanner(data.message, 'success');
         setShowRatingModal(false);
         setRating(0);
         setRatingComment('');
-        await fetchData();
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to submit rating');
-        setMessageType('error');
       }
     } catch (error) {
-      console.error('Rating error:', error);
-      setMessage(error.response?.data?.message || 'Failed to submit rating');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Failed to submit rating', 'error');
     }
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      maximumFractionDigits: 0,
     }).format(amount || 0);
-  };
 
-  const renderStars = (ratingValue, interactive = false, onClick = null, onHover = null) => {
-    const stars = [];
-    for (let i = 1; i <= 5; i++) {
-      stars.push(
-        <span
-          key={i}
-          className={`star ${i <= (interactive ? hoverRating || ratingValue : ratingValue) ? 'filled' : ''}`}
-          onClick={interactive ? () => onClick(i) : null}
-          onMouseEnter={interactive ? () => onHover(i) : null}
-          onMouseLeave={interactive ? () => onHover(0) : null}
-          style={{ cursor: interactive ? 'pointer' : 'default' }}
-        >
-          ★
-        </span>
-      );
-    }
-    return stars;
-  };
+  const renderStars = (ratingValue, interactive = false, onClick = null, onHover = null) =>
+    [1, 2, 3, 4, 5].map((i) => (
+      <span
+        key={i}
+        className={`star ${i <= (interactive ? hoverRating || ratingValue : ratingValue) ? 'filled' : ''}`}
+        onClick={interactive ? () => onClick(i) : undefined}
+        onMouseEnter={interactive ? () => onHover(i) : undefined}
+        onMouseLeave={interactive ? () => onHover(0) : undefined}
+        style={{ cursor: interactive ? 'pointer' : 'default' }}
+      >
+        ★
+      </span>
+    ));
 
   const getStatusBadge = (status) => {
     const badges = {
-      pending: { class: 'status-pending', text: '💰 Pending', icon: '⏳' },
-      accepted: { class: 'status-accepted', text: '✓ Accepted', icon: '👤' },
-      'in-progress': { class: 'status-progress', text: '🔄 In Progress', icon: '🧹' },
-      waiting_verification: { class: 'status-waiting', text: '⏳ Awaiting Verification', icon: '📸' },
-      completed: { class: 'status-completed', text: '✅ Completed', icon: '✓' },
-      rejected: { class: 'status-rejected', text: '❌ Rejected', icon: '✗' }
+      pending: { class: 'pending', text: 'Pending', icon: '⏳' },
+      accepted: { class: 'accepted', text: 'Accepted', icon: '✓' },
+      'in-progress': { class: 'accepted', text: 'In Progress', icon: '🔄' },
+      waiting_verification: { class: 'waiting_verification', text: 'Awaiting Verification', icon: '📸' },
+      completed: { class: 'completed', text: 'Completed', icon: '✅' },
+      rejected: { class: 'rejected', text: 'Rejected', icon: '❌' },
     };
     return badges[status] || badges.pending;
   };
 
-  if (loading) return <div className="loading">Loading dashboard...</div>;
+  const funnelStages = useMemo(() => {
+    const pendingCount = recentReports.filter((r) => r.status === 'pending').length;
+    const acceptedCount = recentReports.filter((r) => r.status === 'accepted' || r.status === 'in-progress').length;
+    return [
+      { key: 'reported', label: 'Submitted', count: recentReports.length, sublabel: 'Your reports', tone: 'blue' },
+      { key: 'pending', label: 'Queued', count: pendingCount, sublabel: 'Seeking cleaner', tone: 'sky' },
+      { key: 'accepted', label: 'In Progress', count: acceptedCount, sublabel: 'Being cleaned', tone: 'amber' },
+      { key: 'verification', label: 'Review Needed', count: pendingVerification.length, sublabel: 'Verify proof', tone: 'violet' },
+      { key: 'completed', label: 'Approved', count: completedJobs.length, sublabel: 'Paid & earned pts', tone: 'emerald' },
+    ];
+  }, [recentReports, pendingVerification.length, completedJobs.length]);
+
+  const statusChartData = useMemo(() => {
+    const pending = recentReports.filter((r) => r.status === 'pending').length;
+    const active = recentReports.filter((r) => r.status === 'accepted' || r.status === 'in-progress').length;
+    return {
+      labels: ['Pending', 'In Progress', 'Awaiting Verify', 'Completed', 'Rejected'],
+      datasets: [
+        {
+          data: [pending, active, pendingVerification.length, completedJobs.length, rejectedJobs.length],
+          backgroundColor: ['#f59e0b', '#3b82f6', '#8b5cf6', '#10b981', '#ef4444'],
+          borderColor: '#ffffff',
+          borderWidth: 3,
+        },
+      ],
+    };
+  }, [recentReports, pendingVerification.length, completedJobs.length, rejectedJobs.length]);
+
+  const spendByTypeData = useMemo(() => {
+    const totals = { plastic: 0, organic: 0, electronic: 0, hazardous: 0, mixed: 0, other: 0 };
+    recentReports.forEach((r) => {
+      if (r?.wasteType && Object.prototype.hasOwnProperty.call(totals, r.wasteType)) {
+        totals[r.wasteType] += r.paymentAmount || 0;
+      }
+    });
+    return {
+      labels: ['Plastic', 'Organic', 'Electronic', 'Hazardous', 'Mixed', 'Other'],
+      datasets: [
+        {
+          label: 'Reward Spend (₹)',
+          data: Object.values(totals),
+          backgroundColor: ['#3b82f6', '#10b981', '#8b5cf6', '#ef4444', '#f59e0b', '#0ea5e9'],
+          borderRadius: 10,
+        },
+      ],
+    };
+  }, [recentReports]);
+
+  const reportTableColumns = useMemo(
+    () => [
+      {
+        accessorKey: 'wasteType',
+        header: 'Type',
+        cell: (i) => <strong style={{ textTransform: 'capitalize' }}>{i.getValue()}</strong>,
+      },
+      {
+        accessorKey: 'description',
+        header: 'Description',
+        cell: (i) => (i.getValue() || '').slice(0, 48),
+      },
+      {
+        accessorKey: 'paymentAmount',
+        header: 'Reward',
+        cell: (i) => <strong>{formatCurrency(i.getValue())}</strong>,
+      },
+      {
+        id: 'cleaner',
+        accessorFn: (row) => row.acceptedBy?.name || 'Waiting',
+        header: 'Cleaner',
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: (i) => <span className={`status-pill ${i.getValue()}`}>{i.getValue()}</span>,
+      },
+      {
+        id: 'createdAt',
+        accessorFn: (row) => new Date(row.createdAt).toLocaleDateString('en-IN'),
+        header: 'Date',
+      },
+    ],
+    []
+  );
+
+  const isBusy =
+    addMoneyMutation.isPending ||
+    cancelReportMutation.isPending ||
+    verifyJobMutation.isPending ||
+    cancelRejectionMutation.isPending ||
+    rateJobMutation.isPending;
+
+  if (statsLoading || reportsLoading) {
+    return <DashboardSkeleton />;
+  }
 
   return (
-    <div className="dashboard-container reporter-dashboard">
-      {/* Header */}
-      <div className="dashboard-header">
-        <div className="header-content">
-          <h1>Welcome back, {user?.name}! 👋</h1>
-          <p>Track your waste reports and manage your cleanups</p>
-        </div>
-        <div className="header-stats">
-          <div className="stat-badge">
-            <span className="stat-label">Reports</span>
-            <span className="stat-number">{stats?.userStats?.totalReports || 0}</span>
+    <AnimatedPage className="dashboard-container reporter-dashboard">
+      {/* Hero Banner */}
+      <motion.div
+        className="glass-hero-banner ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div
+          className="hero-bg-art"
+          style={{ backgroundImage: 'url(/images/dashboard-header-skyline.jpg)' }}
+          aria-hidden="true"
+        />
+        <div className="hero-left">
+          <div className="hero-emblem blue">
+            <Sparkles size={24} />
           </div>
-          <div className="stat-badge">
-            <span className="stat-label">Verified</span>
-            <span className="stat-number">{stats?.userStats?.totalVerified || 0}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Rejected</span>
-            <span className="stat-number">{stats?.userStats?.totalRejected || 0}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Points</span>
-            <span className="stat-number">⭐ {user?.points || 0}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Spent</span>
-            <span className="stat-number">{formatCurrency(stats?.userStats?.totalSpent || 0)}</span>
+          <div className="hero-title-wrap">
+            <h1>Welcome back, {user?.name}!</h1>
+            <p>Track waste reports, verify cleanups, and manage your eco wallet</p>
           </div>
         </div>
+        <div className="hero-right">
+          <motion.button
+            type="button"
+            onClick={() => navigate('/report')}
+            className="hero-action-pill primary"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.97 }}
+          >
+            <Camera size={16} />
+            <span>Report New Waste</span>
+          </motion.button>
+          <button type="button" onClick={() => refetchStats()} className="hero-action-pill">
+            <RefreshCw size={15} className={isFetching ? 'spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </motion.div>
+
+      {/* 4 KPI Glass Cards */}
+      <div className="kpi-grid-4">
+        <MotionCard className="kpi-glass-card tone-emerald ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.04}>
+          <div className="kpi-icon-orb">
+            <Wallet size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Wallet Balance</span>
+            <p className="kpi-value">
+              ₹<AnimatedNumber value={walletBalance} />
+            </p>
+            <span className="kpi-sub">Total spent: {formatCurrency(stats?.userStats?.totalSpent || 0)}</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-blue ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.08} onClick={() => setActiveTab('reports')}>
+          <div className="kpi-icon-orb">
+            <FileText size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Total Reports</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={stats?.userStats?.totalReports || 0} />
+            </p>
+            <span className="kpi-sub">{pendingVerification.length} awaiting your verification</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-violet ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.12} onClick={() => setActiveTab('completed')}>
+          <div className="kpi-icon-orb">
+            <CheckCircle2 size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Verified Cleanups</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={stats?.userStats?.totalVerified || 0} />
+            </p>
+            <span className="kpi-sub">{rejectedJobs.length} rejected</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-amber ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.16}>
+          <div className="kpi-icon-orb">
+            <Star size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Eco Reward Points</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={stats?.userStats?.points ?? user?.points ?? 0} />
+            </p>
+            <span className="kpi-sub">Redeem 1 pt = ₹1 anytime</span>
+          </div>
+        </MotionCard>
       </div>
 
-      {/* Wallet Section */}
-      <div className="wallet-section">
-        <div className="wallet-card">
-          <div className="wallet-icon">💰</div>
-          <div className="wallet-info">
-            <h3>Wallet Balance</h3>
-            <p className="wallet-amount">{formatCurrency(walletBalance)}</p>
-            <button onClick={() => setShowAddMoney(!showAddMoney)} className="add-money-btn">
+      {/* Wallet + Points Redeem Split */}
+      <div className="wallet-points-grid">
+        <motion.div
+          className="wallet-glass-card"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <div className="wallet-top-row">
+            <div className="wallet-title-group">
+              <div className="wallet-orb">
+                <Wallet size={24} />
+              </div>
+              <div>
+                <span className="wallet-label">Escrow Wallet</span>
+                <p className="wallet-amount">{formatCurrency(walletBalance)}</p>
+                <p className="wallet-sub">Funds are held safely until you verify the cleanup</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddMoney(!showAddMoney)}
+              className="add-money-btn"
+            >
               {showAddMoney ? 'Cancel' : '+ Add Money'}
             </button>
           </div>
-        </div>
-        
-        {showAddMoney && (
-          <div className="add-money-form">
-            <input
-              type="number"
-              placeholder="Enter amount in ₹"
-              value={addAmount}
-              onChange={(e) => setAddAmount(e.target.value)}
-              min="10"
-              step="10"
-              autoFocus
-            />
-            <button onClick={handleAddMoney}>Add to Wallet</button>
-            <small>Minimum: ₹10 | Maximum: ₹100,000</small>
-          </div>
-        )}
+
+          <AnimatePresence>
+            {showAddMoney && (
+              <motion.div
+                className="add-money-form"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <input
+                  type="number"
+                  placeholder="Enter amount in ₹"
+                  value={addAmount}
+                  onChange={(e) => setAddAmount(e.target.value)}
+                  min="10"
+                  step="10"
+                  autoFocus
+                />
+                <button type="button" onClick={handleAddMoney} disabled={addMoneyMutation.isPending}>
+                  {addMoneyMutation.isPending ? 'Adding...' : 'Add to Wallet'}
+                </button>
+                <small>Minimum: ₹10 | Maximum: ₹100,000</small>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+
+        <PointsRedeem
+          user={{ ...user, points: stats?.userStats?.points ?? user?.points ?? 0 }}
+          onRedeem={async (newBalance, newPoints) => {
+            const updatedUser = { ...user, walletBalance: newBalance, points: newPoints };
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+            if (setUser) setUser(updatedUser);
+            setWalletBalance(newBalance);
+            await refreshUserData();
+          }}
+        />
       </div>
 
-      {/* Points Redemption Section */}
-      <PointsRedeem 
-        user={user} 
-        onRedeem={(newBalance, newPoints) => {
-          const updatedUser = { ...user, walletBalance: newBalance, points: newPoints };
-          localStorage.setItem('user', JSON.stringify(updatedUser));
-          if (setUser) setUser(updatedUser);
-          setWalletBalance(newBalance);
-          fetchData();
-        }}
+      {/* Funnel & Visual Graphs */}
+      <CleanupFunnel
+        title="Your Cleanup Progression Funnel"
+        subtitle="Real-time status of all waste reports you have created"
+        stages={funnelStages}
       />
 
-      {message && (
-        <div className={`message-banner ${messageType}`}>
-          {message}
-        </div>
-      )}
+      <div className="dual-analytics-grid">
+        <motion.div
+          className="glass-subcard"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <div className="subcard-head">
+            <div>
+              <h3>Report Status Distribution</h3>
+              <p>Breakdown of your active &amp; settled reports</p>
+            </div>
+          </div>
+          <div style={{ height: 220 }}>
+            {recentReports.length > 0 ? (
+              <Doughnut
+                data={statusChartData}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  cutout: '62%',
+                  plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+                }}
+              />
+            ) : (
+              <div className="no-data-message">Submit your first report to see status analytics</div>
+            )}
+          </div>
+        </motion.div>
+
+        <motion.div
+          className="glass-subcard"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+        >
+          <div className="subcard-head">
+            <div>
+              <h3>Reward Spend by Waste Type</h3>
+              <p>Total ₹ funded across waste categories</p>
+            </div>
+          </div>
+          <div style={{ height: 220 }}>
+            <Bar
+              data={spendByTypeData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } },
+              }}
+            />
+          </div>
+        </motion.div>
+      </div>
+
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            className={`message-banner ${messageType}`}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            {message}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Tabs */}
       <div className="dashboard-tabs">
-        <button 
+        <button
+          type="button"
           className={activeTab === 'pending' ? 'tab-active' : 'tab'}
           onClick={() => setActiveTab('pending')}
         >
           ⏳ Pending Verification ({pendingVerification.length})
         </button>
-        <button 
+        <button
+          type="button"
           className={activeTab === 'reports' ? 'tab-active' : 'tab'}
           onClick={() => setActiveTab('reports')}
         >
           📋 My Reports ({recentReports.length})
         </button>
-        <button 
+        <button
+          type="button"
+          className={activeTab === 'table' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('table')}
+        >
+          📑 Reports Matrix
+        </button>
+        <button
+          type="button"
           className={activeTab === 'completed' ? 'tab-active' : 'tab'}
           onClick={() => setActiveTab('completed')}
         >
           ✅ Completed ({completedJobs.length})
         </button>
-        <button 
+        <button
+          type="button"
           className={activeTab === 'rejected' ? 'tab-active' : 'tab'}
           onClick={() => setActiveTab('rejected')}
         >
@@ -426,19 +581,19 @@ const ReporterDashboard = () => {
         </button>
       </div>
 
-      {/* Pending Verification Section */}
+      {/* Pending Verification */}
       {activeTab === 'pending' && (
         <div className="section">
           {pendingVerification.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">✅</div>
               <h3>No pending verification</h3>
-              <p>When cleaners submit after-cleaning photos, they'll appear here for your review.</p>
+              <p>When cleaners submit after-cleaning photos, they&apos;ll appear here for your review.</p>
             </div>
           ) : (
             <div className="verification-grid">
-              {pendingVerification.map(job => (
-                <div key={job._id} className="verification-card">
+              {pendingVerification.map((job) => (
+                <MotionCard key={job._id} className="verification-card">
                   <div className="comparison-images">
                     <div className="before-image">
                       <img src={job.imageUrl} alt="Before cleaning" />
@@ -450,7 +605,6 @@ const ReporterDashboard = () => {
                     </div>
                   </div>
                   <div className="job-details">
-                    <h4>Job Details</h4>
                     <p><strong>Location:</strong> {job.location?.address}</p>
                     <p><strong>Description:</strong> {job.description}</p>
                     <p><strong>Reward:</strong> {formatCurrency(job.paymentAmount)}</p>
@@ -465,21 +619,24 @@ const ReporterDashboard = () => {
                         rows="3"
                       />
                       <div className="verification-buttons">
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => handleVerify(job._id, true)}
                           className="btn-approve"
-                          disabled={loading}
+                          disabled={isBusy}
                         >
-                          ✅ Approve & Release Payment
+                          ✅ Approve &amp; Release Payment
                         </button>
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => handleVerify(job._id, false)}
                           className="btn-reject"
-                          disabled={loading}
+                          disabled={isBusy}
                         >
-                          ❌ Reject & Refund
+                          ❌ Reject &amp; Refund
                         </button>
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => setSelectedJob(null)}
                           className="btn-cancel"
                         >
@@ -488,119 +645,115 @@ const ReporterDashboard = () => {
                       </div>
                     </div>
                   ) : (
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => setSelectedJob(job._id)}
                       className="btn-verify"
                     >
                       Verify Cleaning
                     </button>
                   )}
-                </div>
+                </MotionCard>
               ))}
             </div>
           )}
         </div>
       )}
 
-      {/* My Reports Section with Cancel Button */}
+      {/* My Reports Cards */}
       {activeTab === 'reports' && (
         <div className="section">
-          <div className="section-header">
-            <h2>📋 My Reports</h2>
-            <p>Track all your waste reports and their current status</p>
-          </div>
-          
           {recentReports.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">📸</div>
               <h3>No reports yet</h3>
-              <p>Click "Report New Waste" to get started</p>
-              <button onClick={() => navigate('/report')} className="btn-primary">
+              <p>Click &quot;Report New Waste&quot; to get started</p>
+              <button type="button" onClick={() => navigate('/report')} className="btn-primary">
                 Report Now
               </button>
             </div>
           ) : (
             <div className="reports-list">
-              {recentReports.map(report => {
+              {recentReports.map((report) => {
                 const status = getStatusBadge(report.status);
                 const canCancel = report.status === 'pending' && !report.acceptedBy;
-                
                 return (
-                  <div key={report._id} className={`report-card ${report.status}`}>
+                  <MotionCard key={report._id} className={`report-card ${report.status}`}>
                     <img src={report.imageUrl} alt="Waste" className="report-thumb" />
-                    <div className="report-info">
-                      <div className="report-header">
-                        <div className={`status-badge ${report.status}`}>
-                          {status.icon} {status.text}
-                        </div>
-                        <div className="reward">{formatCurrency(report.paymentAmount)}</div>
-                      </div>
-                      <p className="report-location">📍 {report.location?.address}</p>
-                      <p className="report-desc">{report.description.substring(0, 100)}</p>
-                      <div className="report-meta">
-                        <span>🗑️ {report.wasteType}</span>
-                        <span>⚠️ {report.severity}</span>
-                        <span>📅 {new Date(report.createdAt).toLocaleDateString()}</span>
-                      </div>
-                      
-                      {/* Cancel Report Button - Only for pending reports */}
-                      {canCancel && (
-                        <button 
-                          onClick={() => handleCancelReport(report._id)}
-                          className="btn-cancel-report"
-                          disabled={loading}
-                        >
-                          ❌ Cancel Report & Get Refund
-                        </button>
-                      )}
-                      
-                      {report.verificationStatus === 'rejected' && report.verificationComment && (
-                        <div className="rejection-reason">
-                          <strong>Rejection reason:</strong> {report.verificationComment}
-                        </div>
-                      )}
-                      
-                      {report.acceptedBy && report.status === 'accepted' && (
-                        <div className="accepted-info">
-                          <strong>Accepted by:</strong> {report.acceptedBy.name}
-                        </div>
-                      )}
-                      
-                      {report.status === 'waiting_verification' && (
-                        <div className="waiting-info">
-                          <strong>⏳ Waiting for your verification</strong>
-                          <button 
-                            onClick={() => {
-                              setActiveTab('pending');
-                              setSelectedJob(report._id);
-                            }}
-                            className="btn-verify-small"
-                          >
-                            Verify Now
-                          </button>
-                        </div>
-                      )}
-                      
-                      {report.status === 'completed' && (
-                        <div className="completed-info">
-                          <strong>✅ Completed by:</strong> {report.acceptedBy?.name}
-                          {report.rating && report.rating > 0 ? (
-                            <div className="rating-stars-small">{renderStars(report.rating)}</div>
-                          ) : (
-                            <button 
-                              onClick={() => {
-                                setSelectedCompletedJob(report);
-                                setShowRatingModal(true);
-                              }}
-                              className="btn-rate-small"
-                            >
-                              Rate Cleaner
-                            </button>
-                          )}
-                        </div>
-                      )}
+                    <div className="report-header">
+                      <span className={`status-badge ${status.class}`}>
+                        {status.icon} {status.text}
+                      </span>
+                      <div className="reward">{formatCurrency(report.paymentAmount)}</div>
                     </div>
-                  </div>
+                    <p className="report-location">📍 {report.location?.address}</p>
+                    <p className="report-desc">{report.description.substring(0, 110)}</p>
+                    <div className="report-meta">
+                      <span>🗑️ {report.wasteType}</span>
+                      <span>⚠️ {report.severity}</span>
+                      <span>📅 {new Date(report.createdAt).toLocaleDateString()}</span>
+                    </div>
+
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancelReport(report._id)}
+                        className="btn-cancel-report"
+                        disabled={isBusy}
+                      >
+                        ❌ Cancel Report &amp; Get Refund
+                      </button>
+                    )}
+
+                    {report.verificationStatus === 'rejected' && report.verificationComment && (
+                      <div className="rejection-reason">
+                        <strong>Rejection reason:</strong> {report.verificationComment}
+                      </div>
+                    )}
+
+                    {report.acceptedBy && report.status === 'accepted' && (
+                      <div className="accepted-info">
+                        <strong>Accepted by:</strong> {report.acceptedBy.name}
+                      </div>
+                    )}
+
+                    {report.status === 'waiting_verification' && (
+                      <div className="waiting-info">
+                        <strong>⏳ Waiting for your verification</strong>{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab('pending');
+                            setSelectedJob(report._id);
+                          }}
+                          className="btn-verify-small"
+                        >
+                          Verify Now
+                        </button>
+                      </div>
+                    )}
+
+                    {report.status === 'completed' && (
+                      <div className="completed-info">
+                        <strong>✅ Completed by:</strong> {report.acceptedBy?.name}
+                        {report.rating && report.rating > 0 ? (
+                          <div>{renderStars(report.rating)}</div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCompletedJob(report);
+                              setShowRatingModal(true);
+                            }}
+                            className="btn-rate-small"
+                            style={{ marginLeft: 8 }}
+                          >
+                            Rate Cleaner
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </MotionCard>
                 );
               })}
             </div>
@@ -608,7 +761,25 @@ const ReporterDashboard = () => {
         </div>
       )}
 
-      {/* Completed Jobs Section */}
+      {/* TanStack Table Matrix View */}
+      {activeTab === 'table' && (
+        <DataTable
+          title="My Waste Reports Matrix"
+          subtitle="Search, sort & filter all reports you created"
+          data={recentReports}
+          columns={reportTableColumns}
+          searchPlaceholder="Search your reports..."
+          filterAccessor="status"
+          filterOptions={[
+            { value: 'pending', label: 'Pending' },
+            { value: 'accepted', label: 'Accepted' },
+            { value: 'waiting_verification', label: 'Awaiting Verification' },
+            { value: 'completed', label: 'Completed' },
+          ]}
+        />
+      )}
+
+      {/* Completed */}
       {activeTab === 'completed' && (
         <div className="section">
           {completedJobs.length === 0 ? (
@@ -619,24 +790,24 @@ const ReporterDashboard = () => {
             </div>
           ) : (
             <div className="completed-list">
-              {completedJobs.map(job => (
-                <div key={job._id} className="completed-card">
+              {completedJobs.map((job) => (
+                <MotionCard key={job._id} className="completed-card">
                   <div className="completed-header">
-                    <div className="completed-icon">✅</div>
                     <div className="completed-info">
                       <h4>Job Completed</h4>
                       <p>Reward: {formatCurrency(job.paymentAmount)}</p>
                       <p>Cleaned by: {job.acceptedBy?.name}</p>
                       <p>Completed: {new Date(job.completedAt || job.verifiedAt).toLocaleDateString()}</p>
                     </div>
-                    <div className="rating-display">
+                    <div>
                       {job.rating && job.rating > 0 ? (
                         <div>
-                          <div className="rating-stars">{renderStars(job.rating)}</div>
-                          {job.ratingComment && <p className="rating-comment">"{job.ratingComment}"</p>}
+                          <div>{renderStars(job.rating)}</div>
+                          {job.ratingComment && <p>&quot;{job.ratingComment}&quot;</p>}
                         </div>
                       ) : (
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => {
                             setSelectedCompletedJob(job);
                             setShowRatingModal(true);
@@ -657,40 +828,36 @@ const ReporterDashboard = () => {
                       </div>
                     )}
                   </div>
-                </div>
+                </MotionCard>
               ))}
             </div>
           )}
         </div>
       )}
 
-      {/* Rejected Jobs Section */}
+      {/* Rejected */}
       {activeTab === 'rejected' && (
         <div className="section">
-          <div className="section-header">
-            <h2>❌ Rejected Jobs</h2>
-            <p>Jobs you rejected during verification. You can cancel the rejection if it was a mistake.</p>
-          </div>
-          
           {rejectedJobs.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-icon">✓</div>
+              <div className="empty-icon">
+                <XCircle size={36} color="#10b981" />
+              </div>
               <h3>No rejected jobs</h3>
               <p>All your jobs have been approved!</p>
             </div>
           ) : (
             <div className="rejected-list">
-              {rejectedJobs.map(job => (
-                <div key={job._id} className="rejected-card">
+              {rejectedJobs.map((job) => (
+                <MotionCard key={job._id} className="rejected-card">
                   <div className="rejected-header">
-                    <div className="rejected-icon">❌</div>
                     <div className="rejected-info">
                       <h4>Job Rejected</h4>
                       <p>Reward: {formatCurrency(job.paymentAmount)}</p>
-                      <p>Cleaner would have received: {formatCurrency(job.paymentAmount * 0.9)}</p>
+                      <p>Cleaner would receive: {formatCurrency(job.paymentAmount * 0.9)}</p>
                     </div>
                   </div>
-                  <div className="comparison-images small">
+                  <div className="comparison-images">
                     <div className="before-image">
                       <img src={job.imageUrl} alt="Before" />
                       <span>Before</span>
@@ -704,21 +871,18 @@ const ReporterDashboard = () => {
                   </div>
                   <div className="rejected-details">
                     <p><strong>Location:</strong> {job.location?.address}</p>
-                    <p><strong>Description:</strong> {job.description}</p>
-                    <p><strong>Rejection reason:</strong> {job.verificationComment || job.rejectionReason || 'Not specified'}</p>
+                    <p><strong>Reason:</strong> {job.verificationComment || job.rejectionReason || 'Not specified'}</p>
                     <p><strong>Cleaned by:</strong> {job.acceptedBy?.name || 'Unknown'}</p>
-                    <p><strong>Date:</strong> {new Date(job.rejectedAt || job.createdAt).toLocaleDateString()}</p>
                   </div>
-                  <div className="rejected-actions">
-                    <button 
-                      onClick={() => handleCancelRejection(job._id)}
-                      className="btn-cancel-rejection"
-                      disabled={loading}
-                    >
-                      ↺ Cancel Rejection & Release Payment
-                    </button>
-                  </div>
-                </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCancelRejection(job._id)}
+                    className="btn-cancel-rejection"
+                    disabled={isBusy}
+                  >
+                    ↺ Cancel Rejection &amp; Release Payment
+                  </button>
+                </MotionCard>
               ))}
             </div>
           )}
@@ -726,42 +890,28 @@ const ReporterDashboard = () => {
       )}
 
       {/* Rating Modal */}
-      {showRatingModal && selectedCompletedJob && (
-        <div className="modal-overlay" onClick={() => setShowRatingModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h3>Rate the Cleaner</h3>
-            <p>How would you rate <strong>{selectedCompletedJob.acceptedBy?.name}</strong> for this job?</p>
-            <div className="rating-input">
-              {renderStars(rating, true, setRating, setHoverRating)}
-            </div>
-            <textarea
-              placeholder="Leave a comment about the cleaner's work (optional)"
-              value={ratingComment}
-              onChange={(e) => setRatingComment(e.target.value)}
-              rows="3"
-            />
-            <div className="modal-buttons">
-              <button onClick={handleSubmitRating} className="btn-primary" disabled={loading}>
-                Submit Rating
-              </button>
-              <button onClick={() => setShowRatingModal(false)} className="btn-secondary">
-                Cancel
-              </button>
-            </div>
-          </div>
+      <GlassModal isOpen={showRatingModal && !!selectedCompletedJob} onClose={() => setShowRatingModal(false)}>
+        <h3>Rate the Cleaner</h3>
+        <p>
+          How would you rate <strong>{selectedCompletedJob?.acceptedBy?.name}</strong> for this job?
+        </p>
+        <div className="rating-input">{renderStars(rating, true, setRating, setHoverRating)}</div>
+        <textarea
+          placeholder="Leave a comment about the cleaner's work (optional)"
+          value={ratingComment}
+          onChange={(e) => setRatingComment(e.target.value)}
+          rows="3"
+        />
+        <div className="modal-buttons">
+          <button type="button" onClick={handleSubmitRating} className="btn-primary" disabled={isBusy}>
+            Submit Rating
+          </button>
+          <button type="button" onClick={() => setShowRatingModal(false)} className="btn-secondary">
+            Cancel
+          </button>
         </div>
-      )}
-
-      {/* Quick Actions */}
-      <div className="quick-actions">
-        <button onClick={() => navigate('/report')} className="action-btn primary">
-          📸 Report New Waste
-        </button>
-        <button onClick={fetchData} className="action-btn secondary">
-          🔄 Refresh Data
-        </button>
-      </div>
-    </div>
+      </GlassModal>
+    </AnimatedPage>
   );
 };
 

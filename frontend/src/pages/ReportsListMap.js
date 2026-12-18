@@ -1,167 +1,150 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { GoogleMapsProvider, useGoogleMaps } from '../contexts/GoogleMapsContext';
+import { GoogleMapsProvider } from '../contexts/GoogleMapsContext';
+import {
+  useWasteReports,
+  useActiveJobs,
+  useAcceptJobMutation,
+} from '../hooks/useWasteQueries';
 import Map from '../components/Map';
+import DataTable from '../components/DataTable';
+import { AnimatedPage, MotionCard } from '../components/MotionPrimitives';
+import { ReportsListSkeleton } from '../components/Skeletons';
 import './ReportsList.css';
 
 const ReportsListContent = () => {
-  const [reports, setReports] = useState([]);
-  const [activeJobs, setActiveJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(null);
   const [activeTab, setActiveTab] = useState('available');
   const [selectedReport, setSelectedReport] = useState(null);
   const [viewMode, setViewMode] = useState('list');
-  const [error, setError] = useState(null);
+  const [actionLoading, setActionLoading] = useState(null);
   const { user } = useAuth();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    console.log('ReportsList mounted. User role:', user?.role);
-    fetchReports();
-    if (user?.role === 'cleaner') {
-      fetchActiveJobs();
-    }
-  }, []);
-
-  const fetchReports = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      console.log('Fetching reports...');
-      const response = await axios.get('/waste/reports');
-      console.log('Reports API response:', response.data);
-      
-      if (response.data.success) {
-        console.log(`Found ${response.data.data.length} reports`);
-        setReports(response.data.data);
-      } else {
-        setError(response.data.message);
-      }
-    } catch (error) {
-      console.error('Error fetching reports:', error);
-      setError(error.response?.data?.message || 'Failed to fetch reports');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchActiveJobs = async () => {
-    try {
-      const response = await axios.get('/waste/jobs/my-active');
-      if (response.data.success) {
-        setActiveJobs(response.data.data);
-      }
-    } catch (error) {
-      console.error('Error fetching active jobs:', error);
-    }
-  };
+  const isCleaner = user?.role === 'cleaner';
+  const { data: reports = [], isLoading, error, refetch } = useWasteReports(!!user);
+  const { data: activeJobs = [] } = useActiveJobs(isCleaner);
+  const acceptMutation = useAcceptJobMutation();
 
   const handleAcceptJob = async (reportId) => {
     setActionLoading(reportId);
     try {
-      const response = await axios.post(`/waste/report/${reportId}/accept`);
-      if (response.data.success) {
-        alert(response.data.message);
-        fetchReports();
-        fetchActiveJobs();
+      const data = await acceptMutation.mutateAsync(reportId);
+      if (data.success) {
+        alert(data.message);
       }
-    } catch (error) {
-      alert('Error: ' + (error.response?.data?.message || 'Failed to accept job'));
+    } catch (err) {
+      alert('Error: ' + (err.response?.data?.message || 'Failed to accept job'));
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleStartJob = async (reportId) => {
-    setActionLoading(reportId);
-    try {
-      const response = await axios.put(`/waste/report/${reportId}/start`);
-      if (response.data.success) {
-        alert(response.data.message);
-        fetchReports();
-        fetchActiveJobs();
-      }
-    } catch (error) {
-      alert('Error: ' + (error.response?.data?.message || 'Failed to start job'));
-    } finally {
-      setActionLoading(null);
-    }
+  const handleCompleteJob = () => {
+    navigate('/dashboard');
   };
 
-  const handleCompleteJob = async (reportId) => {
-    setActionLoading(reportId);
-    try {
-      const response = await axios.put(`/waste/report/${reportId}/complete`);
-      if (response.data.success) {
-        alert(response.data.message);
-        fetchReports();
-        fetchActiveJobs();
-        // Update user's wallet
-        const updatedUser = { ...user, walletBalance: response.data.walletBalance };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        // Force refresh to update UI
-        window.location.reload();
-      }
-    } catch (error) {
-      alert('Error: ' + (error.response?.data?.message || 'Failed to complete job'));
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const handleMarkerClick = (report) => {
-    setSelectedReport(report);
-  };
+  const tableColumns = useMemo(
+    () => [
+      {
+        accessorKey: 'wasteType',
+        header: 'Type',
+        cell: (i) => <strong style={{ textTransform: 'capitalize' }}>{i.getValue()}</strong>,
+      },
+      {
+        accessorKey: 'description',
+        header: 'Description',
+        cell: (i) => (i.getValue() || '').slice(0, 50),
+      },
+      {
+        id: 'location',
+        accessorFn: (row) => row.location?.address || 'Coordinates',
+        header: 'Location',
+      },
+      {
+        accessorKey: 'severity',
+        header: 'Severity',
+        cell: (i) => <span className={`severity-${i.getValue()}`}>{i.getValue()}</span>,
+      },
+      {
+        accessorKey: 'paymentAmount',
+        header: 'Reward',
+        cell: (i) => <strong>₹{i.getValue()}</strong>,
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: (i) => <span className={`status-pill ${i.getValue()}`}>{i.getValue()}</span>,
+      },
+    ],
+    []
+  );
 
   const currentData = activeTab === 'available' ? reports : activeJobs;
 
-  if (loading) return <div className="loading-reports">Loading reports...</div>;
+  if (isLoading) return <ReportsListSkeleton />;
 
   if (error) {
     return (
       <div className="error-container">
         <h3>Error loading reports</h3>
-        <p>{error}</p>
-        <button onClick={fetchReports}>Try Again</button>
+        <p>{error.response?.data?.message || 'Failed to fetch reports'}</p>
+        <button type="button" onClick={() => refetch()}>Try Again</button>
       </div>
     );
   }
 
   return (
-    <div className="reports-container">
-      <div className="reports-header">
-        <h2>{user?.role === 'user' ? 'My Waste Reports' : 'Waste Cleaning Jobs'}</h2>
-        {user?.role === 'cleaner' && (
-          <div className="wallet-badge">
-            💰 Wallet: ₹{user?.walletBalance || 0}
+    <AnimatedPage className="reports-container">
+      <div className="reports-header glass-panel">
+        <div>
+          <h2>{user?.role === 'user' ? 'My Waste Reports' : 'Waste Cleaning Jobs'}</h2>
+          <p className="reports-subtitle">
+            Switch seamlessly between Card List, Interactive Map, and TanStack Matrix views
+          </p>
+        </div>
+
+        <div className="reports-header-actions">
+          {isCleaner && (
+            <div className="wallet-badge">💰 Wallet: ₹{user?.walletBalance || 0}</div>
+          )}
+          <div className="view-toggle">
+            <button
+              type="button"
+              className={viewMode === 'list' ? 'active' : ''}
+              onClick={() => setViewMode('list')}
+            >
+              📋 Cards ({currentData.length})
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'table' ? 'active' : ''}
+              onClick={() => setViewMode('table')}
+            >
+              📑 Matrix
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'map' ? 'active' : ''}
+              onClick={() => setViewMode('map')}
+            >
+              🗺️ Map ({currentData.length})
+            </button>
           </div>
-        )}
-        <div className="view-toggle">
-          <button 
-            className={viewMode === 'list' ? 'active' : ''}
-            onClick={() => setViewMode('list')}
-          >
-            📋 List View ({currentData.length})
-          </button>
-          <button 
-            className={viewMode === 'map' ? 'active' : ''}
-            onClick={() => setViewMode('map')}
-          >
-            🗺️ Map View ({currentData.length})
-          </button>
         </div>
       </div>
 
-      {user?.role === 'cleaner' && (
+      {isCleaner && (
         <div className="tabs">
-          <button 
+          <button
+            type="button"
             className={activeTab === 'available' ? 'tab-active' : 'tab'}
             onClick={() => setActiveTab('available')}
           >
-            Available Jobs ({reports.filter(r => r.status === 'pending').length})
+            Available Jobs ({reports.filter((r) => r.status === 'pending').length})
           </button>
-          <button 
+          <button
+            type="button"
             className={activeTab === 'active' ? 'tab-active' : 'tab'}
             onClick={() => setActiveTab('active')}
           >
@@ -170,47 +153,55 @@ const ReportsListContent = () => {
         </div>
       )}
 
-      {viewMode === 'map' && currentData.length > 0 && (
-        <div className="map-view">
-          <Map 
-            reports={currentData}
-            onMarkerClick={handleMarkerClick}
-            selectedReport={selectedReport}
-          />
-          {selectedReport && (
-            <div className="selected-report-details">
-              <h3>Selected Report</h3>
-              <p><strong>Description:</strong> {selectedReport.description}</p>
-              <p><strong>Reward:</strong> ₹{selectedReport.paymentAmount}</p>
-              <p><strong>Status:</strong> {selectedReport.status}</p>
-              {user?.role === 'cleaner' && selectedReport.status === 'pending' && (
-                <button 
-                  onClick={() => handleAcceptJob(selectedReport._id)}
-                  className="btn-accept"
-                  disabled={actionLoading === selectedReport._id}
-                >
-                  Accept Job
-                </button>
-              )}
-              {user?.role === 'cleaner' && selectedReport.status === 'accepted' && (
-                <button 
-                  onClick={() => handleCompleteJob(selectedReport._id)}
-                  className="btn-complete"
-                  disabled={actionLoading === selectedReport._id}
-                >
-                  Complete & Earn ₹{selectedReport.paymentAmount}
-                </button>
-              )}
-              {user?.role === 'cleaner' && selectedReport.status === 'in-progress' && (
-                <button 
-                  onClick={() => handleCompleteJob(selectedReport._id)}
-                  className="btn-complete"
-                  disabled={actionLoading === selectedReport._id}
-                >
-                  Complete & Earn ₹{selectedReport.paymentAmount}
-                </button>
-              )}
+      {viewMode === 'table' && (
+        <DataTable
+          title={user?.role === 'user' ? 'My Reports Matrix' : 'Cleaning Jobs Matrix'}
+          subtitle="Sortable & searchable live waste reports"
+          data={currentData}
+          columns={tableColumns}
+          searchPlaceholder="Filter by type, location, or description..."
+        />
+      )}
+
+      {viewMode === 'map' && (
+        <div className="map-view glass-panel" style={{ padding: '1rem' }}>
+          {currentData.length === 0 ? (
+            <div className="no-reports">
+              <h3>No locations to display</h3>
+              <p>Reports with coordinates will appear on the map.</p>
             </div>
+          ) : (
+            <>
+              <Map
+                reports={currentData}
+                onMarkerClick={(report) => setSelectedReport(report)}
+                selectedReport={selectedReport}
+              />
+              {selectedReport && (
+                <div className="selected-report-details">
+                  <h3>Selected Report</h3>
+                  <p><strong>Description:</strong> {selectedReport.description}</p>
+                  <p><strong>Reward:</strong> ₹{selectedReport.paymentAmount}</p>
+                  <p><strong>Status:</strong> {selectedReport.status}</p>
+                  {isCleaner && selectedReport.status === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() => handleAcceptJob(selectedReport._id)}
+                      className="btn-accept"
+                      disabled={actionLoading === selectedReport._id}
+                    >
+                      Accept Job
+                    </button>
+                  )}
+                  {isCleaner &&
+                    (selectedReport.status === 'accepted' || selectedReport.status === 'in-progress') && (
+                      <button type="button" onClick={handleCompleteJob} className="btn-complete">
+                        Upload After-Photo on Dashboard
+                      </button>
+                    )}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -222,112 +213,109 @@ const ReportsListContent = () => {
               <div className="no-reports-icon">🗑️</div>
               <h3>No jobs found</h3>
               <p>
-                {user?.role === 'user' 
-                  ? 'Start by reporting a waste area!' 
+                {user?.role === 'user'
+                  ? 'Start by reporting a waste area!'
                   : 'No pending waste reports available. Check back later.'}
               </p>
-              {user?.role === 'cleaner' && (
-                <div className="debug-info">
-                  <h4>Debug Information:</h4>
-                  <p>Available jobs in system: {reports.length}</p>
-                  <button onClick={fetchReports} className="refresh-btn">
-                    🔄 Refresh
-                  </button>
-                </div>
+              {isCleaner && (
+                <button type="button" onClick={() => refetch()} className="refresh-btn">
+                  🔄 Refresh
+                </button>
               )}
             </div>
           ) : (
             <div className="reports-grid">
-              {currentData.map(report => (
-                <div key={report._id} className={`report-card status-${report.status}`}>
+              {currentData.map((report) => (
+                <MotionCard key={report._id} className={`report-card status-${report.status}`}>
                   <div className="report-image-container">
                     <img src={report.imageUrl} alt="Waste area" className="report-image" />
                     <div className="report-badges">
                       <span className={`status-${report.status}`}>
-                        {report.status === 'pending' ? '💰 Available' : 
-                         report.status === 'accepted' ? '✓ Accepted' :
-                         report.status === 'in-progress' ? '🔄 In Progress' :
-                         report.status === 'completed' ? '✅ Completed' : report.status}
+                        {report.status === 'pending'
+                          ? '💰 Available'
+                          : report.status === 'accepted'
+                          ? '✓ Accepted'
+                          : report.status === 'in-progress'
+                          ? '🔄 In Progress'
+                          : report.status === 'completed'
+                          ? '✅ Completed'
+                          : report.status}
                       </span>
                     </div>
                   </div>
-                  
+
                   <div className="report-content">
                     <div className="payment-amount">
                       💰 Reward: <strong>₹{report.paymentAmount}</strong>
                     </div>
-                    
+
                     <p className="report-description">{report.description}</p>
-                    
+
                     <div className="report-details">
                       <div className="detail-item">
                         <span className="detail-label">📍 Location:</span>
-                        <span className="detail-value">{report.location?.address || `${report.location?.lat.toFixed(4)}, ${report.location?.lng.toFixed(4)}`}</span>
+                        <span className="detail-value">
+                          {report.location?.address ||
+                            (report.location?.lat != null
+                              ? `${report.location.lat.toFixed(4)}, ${report.location.lng.toFixed(4)}`
+                              : 'Location pending')}
+                        </span>
                       </div>
-                      
+
                       <div className="detail-item">
                         <span className="detail-label">🗑️ Type:</span>
-                        <span className="detail-value">{report.wasteType}</span>
+                        <span className="detail-value" style={{ textTransform: 'capitalize' }}>
+                          {report.wasteType}
+                        </span>
                       </div>
-                      
+
                       <div className="detail-item">
                         <span className="detail-label">⚠️ Severity:</span>
                         <span className={`severity-${report.severity}`}>{report.severity}</span>
                       </div>
-                      
+
                       <div className="detail-item">
                         <span className="detail-label">👤 Reported by:</span>
                         <span className="detail-value">{report.user?.name || 'Unknown'}</span>
                       </div>
                     </div>
-                    
-                    {/* Show appropriate buttons based on status */}
-                    {user?.role === 'cleaner' && activeTab === 'available' && report.status === 'pending' && (
-                      <button 
-                        onClick={() => handleAcceptJob(report._id)} 
+
+                    {isCleaner && activeTab === 'available' && report.status === 'pending' && (
+                      <button
+                        type="button"
+                        onClick={() => handleAcceptJob(report._id)}
                         className="btn-accept"
                         disabled={actionLoading === report._id}
                       >
-                        {actionLoading === report._id ? 'Processing...' : `Accept Job (₹${report.paymentAmount})`}
+                        {actionLoading === report._id
+                          ? 'Processing...'
+                          : `Accept Job (₹${report.paymentAmount})`}
                       </button>
                     )}
-                    
-                    {user?.role === 'cleaner' && activeTab === 'active' && report.status === 'accepted' && (
-                      <button 
-                        onClick={() => handleCompleteJob(report._id)} 
-                        className="btn-complete"
-                        disabled={actionLoading === report._id}
-                      >
-                        {actionLoading === report._id ? 'Completing...' : `Complete & Earn ₹${report.paymentAmount}`}
-                      </button>
-                    )}
-                    
-                    {user?.role === 'cleaner' && activeTab === 'active' && report.status === 'in-progress' && (
-                      <button 
-                        onClick={() => handleCompleteJob(report._id)} 
-                        className="btn-complete"
-                        disabled={actionLoading === report._id}
-                      >
-                        {actionLoading === report._id ? 'Completing...' : `Complete & Earn ₹${report.paymentAmount}`}
-                      </button>
-                    )}
+
+                    {isCleaner &&
+                      activeTab === 'active' &&
+                      (report.status === 'accepted' || report.status === 'in-progress') && (
+                        <button type="button" onClick={handleCompleteJob} className="btn-complete">
+                          📸 Upload After-Photo (Earn ₹
+                          {report.cleanerAmount ?? Math.round(report.paymentAmount * 0.9)})
+                        </button>
+                      )}
                   </div>
-                </div>
+                </MotionCard>
               ))}
             </div>
           )}
         </>
       )}
-    </div>
+    </AnimatedPage>
   );
 };
 
-const ReportsList = () => {
-  return (
-    <GoogleMapsProvider>
-      <ReportsListContent />
-    </GoogleMapsProvider>
-  );
-};
+const ReportsList = () => (
+  <GoogleMapsProvider>
+    <ReportsListContent />
+  </GoogleMapsProvider>
+);
 
 export default ReportsList;

@@ -1,87 +1,307 @@
 .map-container {
   width: 100%;
+  max-width: 100%;
   height: 500px;
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  box-shadow: 0 10px 28px rgba(15, 76, 129, 0.1);
   position: relative;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+}
+
+.map-container.map-fallback {
+  height: auto;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.map-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.map-toolbar-top {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.live-track-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+  transition: all 0.2s ease;
+}
+
+.live-track-btn.active {
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.28);
+}
+
+.pulse-icon {
+  animation: pulseLive 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseLive {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.18); }
+}
+
+.follow-live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.live-telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 99px;
+  background: rgba(220, 252, 231, 0.92);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #166534;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.map-coord-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.quick-cities-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.quick-city-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.38rem 0.72rem;
+  border-radius: 99px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-city-btn:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.coord-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.coord-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+  min-width: 130px;
+}
+
+.coord-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+}
+
+.coord-field input {
+  padding: 0.52rem 0.72rem;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.coord-field input:focus {
+  border-color: #2563eb;
+}
+
+.apply-coords-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.58rem 0.95rem;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.map-error-pill {
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(254, 226, 226, 0.92);
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.leaflet-canvas {
+  width: 100%;
+  height: 360px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  z-index: 1;
+}
+
+.map-helper-hint {
+  font-size: 0.76rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+.custom-leaflet-pin-wrap {
+  background: transparent;
+  border: none;
+}
+
+.custom-leaflet-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.32);
+}
+
+.custom-leaflet-pin span {
+  transform: rotate(45deg);
+  font-size: 12px;
+}
+
+.live-gps-marker-wrap {
+  position: relative;
+  background: transparent;
+  border: none;
+}
+
+.live-gps-core {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+}
+
+.live-gps-pulse {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.38);
+  animation: gpsRipple 1.6s ease-out infinite;
+}
+
+@keyframes gpsRipple {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.map-reports-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.55rem;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.map-report-chip {
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.map-report-chip strong {
+  font-size: 0.8rem;
+  color: #0f172a;
+}
+
+.map-report-chip span {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.map-report-chip.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
 }
 
 .map-loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 400px;
-  background: #f5f5f5;
-  border-radius: 12px;
-  color: #666;
-}
-
-.info-window {
-  max-width: 250px;
-  padding: 5px;
-}
-
-.info-window h4 {
-  margin: 0 0 8px 0;
-  color: #333;
-}
-
-.info-window p {
-  margin: 5px 0;
-  font-size: 12px;
-  color: #666;
-}
-
-.info-window-image {
-  max-width: 100%;
-  max-height: 150px;
-  border-radius: 4px;
-  margin-top: 8px;
+  height: 360px;
+  background: #f8fafc;
+  border-radius: 14px;
+  color: #475569;
+  font-weight: 600;
 }
 
 .map-view {
-  margin-top: 20px;
+  margin-top: 1rem;
 }
 
 .selected-report-details {
-  margin-top: 20px;
-  padding: 20px;
-  background: white;
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-}
-
-.selected-report-details h3 {
-  margin-bottom: 15px;
-  color: #333;
-}
-
-.selected-report-details p {
-  margin: 10px 0;
-  color: #666;
-}
-
-.view-toggle {
-  display: flex;
-  gap: 10px;
-}
-
-.view-toggle button {
-  padding: 8px 16px;
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.view-toggle button.active {
-  background: #667eea;
-  color: white;
-  border-color: #667eea;
-}
-
-.view-toggle button:hover:not(.active) {
-  background: #f5f5f5;
+  margin-top: 1rem;
+  padding: 1.15rem;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  border: 1px solid rgba(203, 213, 225, 0.7);
 }

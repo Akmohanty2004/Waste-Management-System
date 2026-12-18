@@ -1,0 +1,203 @@
+.tanstack-table-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.62));
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 22px;
+  padding: 1.35rem 1.5rem;
+  box-shadow: 0 14px 36px rgba(15, 76, 129, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  margin-bottom: 1.5rem;
+}
+
+.tanstack-table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.tanstack-table-title-group h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.tanstack-table-title-group p {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin: 0.2rem 0 0;
+}
+
+.tanstack-table-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.tanstack-filter-select {
+  padding: 0.5rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.85);
+  color: #1e293b;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+
+.tanstack-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.tanstack-search-icon {
+  position: absolute;
+  left: 11px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.tanstack-search-box input {
+  padding: 0.5rem 0.85rem 0.5rem 2.1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
+  font-size: 0.82rem;
+  min-width: 210px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.tanstack-search-box input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.tanstack-table-scroll {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(203, 213, 225, 0.55);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.tanstack-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+.tanstack-table thead th {
+  background: rgba(241, 245, 249, 0.88);
+  color: #334155;
+  font-weight: 600;
+  padding: 0.78rem 0.9rem;
+  border-bottom: 1px solid rgba(203, 213, 225, 0.7);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tanstack-table thead th.sortable-th {
+  cursor: pointer;
+}
+
+.tanstack-table thead th.sortable-th:hover {
+  background: rgba(226, 232, 240, 0.85);
+  color: #0f172a;
+}
+
+.th-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sort-icon {
+  color: #64748b;
+  display: inline-flex;
+}
+
+.tanstack-table tbody td {
+  padding: 0.72rem 0.9rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.65);
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.tanstack-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tanstack-table tbody tr:hover {
+  background: rgba(239, 246, 255, 0.75);
+}
+
+.tanstack-empty-cell {
+  text-align: center;
+  padding: 2rem 1rem !important;
+  color: #64748b !important;
+  font-style: italic;
+}
+
+.tanstack-table-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.9rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.tanstack-row-summary {
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.tanstack-pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.page-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.5rem;
+  border-radius: 9px;
+  border: 1px solid rgba(203, 213, 225, 0.7);
+  background: rgba(255, 255, 255, 0.85);
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.page-btn:hover:not(:disabled):not(.active) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.page-btn.active {
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

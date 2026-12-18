@@ -1,28 +1,27 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { DashboardSkeleton } from './Skeletons';
 
 const PrivateRoute = ({ children }) => {
-  const { user, loading } = useAuth();
-  
+  const { user, loading, justLoggedOut } = useAuth();
+
   if (loading) {
-    return <div className="loading">Loading...</div>;
+    return <DashboardSkeleton showSidebar />;
   }
-  
+
   if (!user) {
-    return <Navigate to="/login" />;
+    return <Navigate to={justLoggedOut ? '/' : '/login'} replace />;
   }
-  
-  // Admin can access all routes
+
   if (user.role === 'admin') {
     return children;
   }
-  
-  // Prevent non-admin from accessing admin routes
+
   if (window.location.pathname === '/admin' && user.role !== 'admin') {
     return <Navigate to="/dashboard" />;
   }
-  
+
   return children;
 };
 

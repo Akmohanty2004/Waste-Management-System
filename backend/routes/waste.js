@@ -47,16 +47,29 @@ function calculateCleanerAmount(paymentAmount) {
 // @access  Private (Users only)
 router.post('/report', protect, authorize('user'), async (req, res) => {
   try {
-    const { imageUrl, location, description, wasteType, severity, paymentAmount } = req.body;
+    const { imageUrl, location, description, wasteType, severity } = req.body;
+    const paymentAmount = Number(req.body.paymentAmount);
 
-    if (!imageUrl || !location || !description || !paymentAmount) {
+    if (!imageUrl || !location || !description || !req.body.paymentAmount) {
       return res.status(400).json({
         success: false,
         message: 'Please provide all required fields including payment amount'
       });
     }
 
-    if (paymentAmount < 10 || paymentAmount > 10000) {
+    if (
+      typeof location.lat !== 'number' ||
+      typeof location.lng !== 'number' ||
+      Number.isNaN(location.lat) ||
+      Number.isNaN(location.lng)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide valid location coordinates'
+      });
+    }
+
+    if (!Number.isFinite(paymentAmount) || paymentAmount < 10 || paymentAmount > 10000) {
       return res.status(400).json({
         success: false,
         message: 'Payment amount must be between ₹10 and ₹10,000'
@@ -123,6 +136,7 @@ router.get('/reports', protect, async (req, res) => {
 
     if (req.user.role === 'user') {
       reports = await WasteReport.find({ user: req.user.id })
+        .populate('user', 'name email')
         .populate('acceptedBy', 'name email phoneNumber rating profileImage')
         .populate('cleaner', 'name email')
         .populate('verifiedBy', 'name')
@@ -216,7 +230,8 @@ router.put('/report/:id/cancel', protect, authorize('user'), async (req, res) =>
 
     const user = await User.findById(req.user.id);
     user.walletBalance += report.paymentAmount;
-    user.totalSpent -= report.paymentAmount;
+    user.totalSpent = Math.max(0, (user.totalSpent || 0) - report.paymentAmount);
+    user.totalReports = Math.max(0, (user.totalReports || 0) - 1);
     await user.save();
 
     await report.deleteOne();
@@ -418,17 +433,15 @@ router.post('/report/:id/verify', protect, authorize('user'), async (req, res) =
         - Cleaner Gets: ₹${cleanerAmount}
       `);
       
-      // Check if reporter has enough balance
+      // Money was already deducted into escrow when the report was created
       const reporter = await User.findById(req.user.id);
-      if (reporter.walletBalance < paymentAmount) {
-        return res.status(400).json({
+      if (!reporter) {
+        return res.status(404).json({
           success: false,
-          message: `Insufficient balance. Your wallet balance is ₹${reporter.walletBalance}. Please add funds.`
+          message: 'Reporter not found'
         });
       }
-      
-      // Deduct from reporter (money already deducted when report was created)
-      // Only update stats
+
       reporter.totalVerified += 1;
       reporter.points += userPoints;
       reporter.totalPointsEarned += userPoints;
@@ -500,7 +513,7 @@ router.post('/report/:id/verify', protect, authorize('user'), async (req, res) =
       const reporter = await User.findById(reporterId);
       if (reporter) {
         reporter.walletBalance += paymentAmount;
-        reporter.totalSpent -= paymentAmount;
+        reporter.totalSpent = Math.max(0, (reporter.totalSpent || 0) - paymentAmount);
         reporter.totalRejected += 1;
         await reporter.save();
         console.log(`Refunded ₹${paymentAmount} to reporter ${reporter.email}`);
@@ -871,6 +884,7 @@ router.get('/jobs/completed', protect, async (req, res) => {
     
     const jobs = await WasteReport.find(query)
       .populate('user', 'name email')
+      .populate('acceptedBy', 'name email phoneNumber rating')
       .populate('cleaner', 'name email')
       .sort({ completedAt: -1 })
       .limit(100);

@@ -1,127 +1,80 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { motion } from 'framer-motion';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  FileText,
+  CheckCircle2,
+  IndianRupee,
+  RefreshCw,
+  Crown,
+  Users,
+  Sparkles,
+  Scale,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  useAdminCommissionStats,
+  useAdminUsers,
+  useAdminReports,
+} from '../hooks/useWasteQueries';
 import AnalyticsCharts from '../components/AnalyticsCharts';
+import CleanupFunnel from '../components/CleanupFunnel';
+import DataTable from '../components/DataTable';
 import AIChatbot from '../components/AIChatbot';
+import { AnimatedPage, MotionCard, AnimatedNumber } from '../components/MotionPrimitives';
+import { DashboardSkeleton } from '../components/Skeletons';
 import './Dashboard.css';
 
 const AdminDashboard = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [stats, setStats] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [reports, setReports] = useState([]);
-  const [cleaners, setCleaners] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('commission');
-  const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState('');
+  const isAdmin = user?.role === 'admin';
 
-  useEffect(() => {
-    // Check if user is admin
-    if (user && user.role !== 'admin') {
-      setMessage('Access denied. Admin only.');
-      setMessageType('error');
-      setTimeout(() => {
-        logout();
-        navigate('/login');
-      }, 2000);
-      return;
-    }
-    if (user && user.role === 'admin') {
-      fetchData();
-    }
-  }, [user]);
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isFetching: statsFetching,
+    refetch: refetchStats,
+  } = useAdminCommissionStats(isAdmin);
+  const { data: users = [], isLoading: usersLoading, refetch: refetchUsers } = useAdminUsers(isAdmin);
+  const {
+    data: reports = [],
+    isLoading: reportsLoading,
+    refetch: refetchReports,
+  } = useAdminReports(isAdmin);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setMessage('');
-      console.log('Fetching admin data...');
-      
-      const token = localStorage.getItem('token');
-      
-      if (!token) {
-        setMessage('No authentication token found. Please login again.');
-        setMessageType('error');
-        setTimeout(() => {
-          logout();
-          navigate('/login');
-        }, 2000);
-        return;
-      }
-      
-      // Fetch commission stats
-      const statsRes = await axios.get('/admin/commission-stats', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      // Fetch all users
-      const usersRes = await axios.get('/admin/all-users', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      // Fetch all reports
-      const reportsRes = await axios.get('/admin/all-reports', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (statsRes.data.success) {
-        setStats(statsRes.data.data);
-        console.log('Commission stats:', statsRes.data.data);
-      }
-      
-      if (usersRes.data.success) {
-        setUsers(usersRes.data.data);
-        const cleanersList = usersRes.data.data.filter(u => u.role === 'cleaner');
-        setCleaners(cleanersList);
-        console.log('Users:', usersRes.data.data.length);
-        console.log('Cleaners:', cleanersList.length);
-      }
-      
-      if (reportsRes.data.success) {
-        setReports(reportsRes.data.data);
-        console.log('Reports:', reportsRes.data.data.length);
-      }
-      
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      setMessage(error.response?.data?.message || 'Failed to load dashboard data');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
-    }
+  const cleaners = useMemo(() => users.filter((u) => u.role === 'cleaner'), [users]);
+
+  const handleRefresh = () => {
+    refetchStats();
+    refetchUsers();
+    refetchReports();
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      maximumFractionDigits: 2,
     }).format(amount || 0);
-  };
 
-  // Calculate commission distribution for the pie chart
-  const getCommissionDistribution = () => {
-    const totalCompletedJobs = stats?.recentTransactions?.length || 0;
+  const distribution = useMemo(() => {
+    const txs = stats?.recentTransactions || [];
     let totalAdminCommission = 0;
     let totalCleanerCash = 0;
     let totalUserPoints = 0;
     let totalCleanerPoints = 0;
 
-    stats?.recentTransactions?.forEach(transaction => {
-      const paymentAmount = transaction.paymentAmount;
-      const adminCommission = (paymentAmount * 8) / 100;      // 8% for admin
-      const cleanerCash = (paymentAmount * 90) / 100;        // 90% for cleaner cash
-      const userPoints = (paymentAmount * 1) / 100;          // 1% for user points
-      const cleanerPoints = (paymentAmount * 1) / 100;       // 1% for cleaner points
-      
-      totalAdminCommission += adminCommission;
-      totalCleanerCash += cleanerCash;
-      totalUserPoints += userPoints;
-      totalCleanerPoints += cleanerPoints;
+    txs.forEach((transaction) => {
+      const paymentAmount = transaction.paymentAmount || 0;
+      totalAdminCommission += (paymentAmount * 8) / 100;
+      totalCleanerCash += (paymentAmount * 90) / 100;
+      totalUserPoints += (paymentAmount * 1) / 100;
+      totalCleanerPoints += (paymentAmount * 1) / 100;
     });
 
     return {
@@ -129,224 +82,546 @@ const AdminDashboard = () => {
       totalCleanerCash,
       totalUserPoints,
       totalCleanerPoints,
-      totalJobs: totalCompletedJobs
     };
-  };
+  }, [stats]);
 
-  const distribution = getCommissionDistribution();
+  const funnelStages = useMemo(() => {
+    const total = reports.length;
+    const pending = reports.filter((r) => r.status === 'pending' && r.verificationStatus !== 'rejected').length;
+    const accepted = reports.filter((r) => r.status === 'accepted' || r.status === 'in-progress').length;
+    const waiting = reports.filter((r) => r.status === 'waiting_verification').length;
+    const completed = reports.filter((r) => r.status === 'completed').length;
+    const rated = reports.filter((r) => (r.rating || 0) > 0).length;
 
-  if (loading) return <div className="loading">Loading admin dashboard...</div>;
+    return [
+      { key: 'reported', label: 'Reported', count: total, sublabel: '100% intake', tone: 'blue' },
+      { key: 'pending', label: 'Available', count: pending, sublabel: 'Open queue', tone: 'sky' },
+      { key: 'accepted', label: 'In Progress', count: accepted, sublabel: 'Cleaner assigned', tone: 'amber' },
+      { key: 'verification', label: 'Awaiting Proof', count: waiting, sublabel: 'After photo', tone: 'violet' },
+      { key: 'completed', label: 'Verified', count: completed, sublabel: 'Escrow settled', tone: 'emerald' },
+      { key: 'settled', label: 'Rated Jobs', count: rated, sublabel: 'Quality scored', tone: 'teal' },
+    ];
+  }, [reports]);
 
-  if (!user || user.role !== 'admin') {
+  const wasteTypeCounts = useMemo(() => {
+    const counts = { plastic: 0, organic: 0, electronic: 0, hazardous: 0, mixed: 0, other: 0 };
+    if (stats?.reportsByType?.length) {
+      stats.reportsByType.forEach((item) => {
+        if (item?._id && Object.prototype.hasOwnProperty.call(counts, item._id)) {
+          counts[item._id] = item.count || 0;
+        }
+      });
+    } else {
+      reports.forEach((r) => {
+        if (r?.wasteType && Object.prototype.hasOwnProperty.call(counts, r.wasteType)) {
+          counts[r.wasteType] += 1;
+        }
+      });
+    }
+    return counts;
+  }, [stats, reports]);
+
+  const completionPct = useMemo(() => {
+    if (!reports.length) return 0;
+    const done = reports.filter((r) => r.status === 'completed').length;
+    return Math.round((done / reports.length) * 100);
+  }, [reports]);
+
+  const reportColumns = useMemo(
+    () => [
+      {
+        accessorKey: 'wasteType',
+        header: 'Type',
+        cell: (info) => (
+          <strong style={{ textTransform: 'capitalize' }}>{info.getValue() || 'mixed'}</strong>
+        ),
+      },
+      {
+        accessorKey: 'description',
+        header: 'Description',
+        cell: (info) => (
+          <span title={info.getValue()}>
+            {(info.getValue() || '').slice(0, 42)}
+            {(info.getValue() || '').length > 42 ? '…' : ''}
+          </span>
+        ),
+      },
+      {
+        id: 'reporter',
+        accessorFn: (row) => row.user?.name || 'Unknown',
+        header: 'Reporter',
+      },
+      {
+        id: 'cleaner',
+        accessorFn: (row) => row.acceptedBy?.name || 'Unassigned',
+        header: 'Cleaner',
+      },
+      {
+        accessorKey: 'paymentAmount',
+        header: 'Amount',
+        cell: (info) => <strong>{formatCurrency(info.getValue())}</strong>,
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: (info) => {
+          const val = info.getValue();
+          return <span className={`status-pill ${val}`}>{val}</span>;
+        },
+      },
+      {
+        id: 'createdAt',
+        accessorFn: (row) => new Date(row.createdAt).toLocaleDateString('en-IN'),
+        header: 'Date',
+      },
+    ],
+    []
+  );
+
+  const userColumns = useMemo(
+    () => [
+      { accessorKey: 'name', header: 'Name', cell: (i) => <strong>{i.getValue()}</strong> },
+      { accessorKey: 'email', header: 'Email' },
+      {
+        accessorKey: 'role',
+        header: 'Role',
+        cell: (i) => <span className="status-pill accepted" style={{ textTransform: 'capitalize' }}>{i.getValue()}</span>,
+      },
+      {
+        accessorKey: 'walletBalance',
+        header: 'Wallet',
+        cell: (i) => formatCurrency(i.getValue()),
+      },
+      {
+        accessorKey: 'points',
+        header: 'Points',
+        cell: (i) => `⭐ ${i.getValue() || 0}`,
+      },
+      {
+        accessorKey: 'completedJobs',
+        header: 'Jobs Done',
+        cell: (i) => i.getValue() || 0,
+      },
+    ],
+    []
+  );
+
+  const transactionColumns = useMemo(
+    () => [
+      {
+        id: 'reporter',
+        accessorFn: (row) => row.user?.name || 'Unknown',
+        header: 'Reported By',
+      },
+      {
+        id: 'cleaner',
+        accessorFn: (row) => row.acceptedBy?.name || 'Unknown',
+        header: 'Cleaned By',
+      },
+      {
+        accessorKey: 'paymentAmount',
+        header: 'Gross Amount',
+        cell: (i) => <strong>{formatCurrency(i.getValue())}</strong>,
+      },
+      {
+        id: 'adminFee',
+        accessorFn: (row) => (row.paymentAmount || 0) * 0.08,
+        header: 'Admin (8%)',
+        cell: (i) => <span style={{ color: '#2563eb', fontWeight: 700 }}>{formatCurrency(i.getValue())}</span>,
+      },
+      {
+        id: 'cleanerCash',
+        accessorFn: (row) => (row.paymentAmount || 0) * 0.9,
+        header: 'Cleaner (90%)',
+        cell: (i) => <span style={{ color: '#059669', fontWeight: 700 }}>{formatCurrency(i.getValue())}</span>,
+      },
+      {
+        id: 'completedAt',
+        accessorFn: (row) =>
+          row.completedAt ? new Date(row.completedAt).toLocaleDateString('en-IN') : '—',
+        header: 'Settled On',
+      },
+    ],
+    []
+  );
+
+  if (!isAdmin) {
     return (
       <div className="dashboard-container">
         <div className="message-banner error">
-          Access denied. You don't have permission to view this page.
+          Access denied. You don&apos;t have permission to view this page.
         </div>
       </div>
     );
   }
 
+  const loading = statsLoading || usersLoading || reportsLoading;
+  if (loading) {
+    return <DashboardSkeleton />;
+  }
+
+  const ringRadius = 40;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference - (completionPct / 100) * ringCircumference;
+
   return (
-    <div className="dashboard-container admin-dashboard">
-      {/* Header with Admin Name */}
-      <div className="dashboard-header">
-        <div className="header-content">
-          <h1>Welcome, {user?.name || 'Admin'}! 👑</h1>
-          <p>Monitor platform activity and commission earnings</p>
+    <AnimatedPage className="dashboard-container admin-dashboard">
+      {/* Hero Banner */}
+      <motion.div
+        className="glass-hero-banner ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45 }}
+      >
+        <div
+          className="hero-bg-art"
+          style={{ backgroundImage: 'url(/images/dashboard-header-skyline.jpg)' }}
+          aria-hidden="true"
+        />
+        <div className="hero-left">
+          <div className="hero-emblem">
+            <Crown size={25} />
+          </div>
+          <div className="hero-title-wrap">
+            <h1>Executive Cleanup Analytics &amp; Funnel</h1>
+            <p>
+              Welcome, {user?.name || 'Admin'} • Real-time MongoDB telemetry &amp; 8% commission ledger
+            </p>
+          </div>
         </div>
-        <div className="header-stats">
-          <div className="stat-badge">
-            <span className="stat-label">Total Commission</span>
-            <span className="stat-number">₹{distribution.totalAdminCommission.toLocaleString()}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Total Jobs</span>
-            <span className="stat-number">{stats?.totalJobs || 0}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Total Users</span>
-            <span className="stat-number">{users.length}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Cleaners</span>
-            <span className="stat-number">{cleaners.length}</span>
-          </div>
+
+        <div className="hero-right">
+          <motion.button
+            type="button"
+            onClick={handleRefresh}
+            className="hero-action-pill"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.96 }}
+          >
+            <RefreshCw size={15} className={statsFetching ? 'spin' : ''} />
+            <span>{statsFetching ? 'Syncing...' : 'Refresh Data'}</span>
+          </motion.button>
+          <button
+            type="button"
+            onClick={() => {
+              queryClient.clear();
+              logout();
+              navigate('/', { replace: true });
+            }}
+            className="hero-action-pill"
+          >
+            Logout
+          </button>
         </div>
+      </motion.div>
+
+      {/* 4 Top Colored Glass KPI Cards */}
+      <div className="kpi-grid-4">
+        <MotionCard className="kpi-glass-card tone-blue ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.04} onClick={() => setActiveTab('reports')}>
+          <div className="kpi-icon-orb">
+            <FileText size={23} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Total Reports</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={reports.length} />
+            </p>
+            <span className="kpi-sub">Active platform submissions</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-emerald ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.08} onClick={() => setActiveTab('transactions')}>
+          <div className="kpi-icon-orb">
+            <CheckCircle2 size={23} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Total Jobs Verified</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={stats?.totalJobs || 0} />
+            </p>
+            <span className="kpi-sub">{completionPct}% cleanup completion</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-violet ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.12} onClick={() => setActiveTab('users')}>
+          <div className="kpi-icon-orb">
+            <Users size={23} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Platform Users</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={users.length} />
+            </p>
+            <span className="kpi-sub">{cleaners.length} registered cleaners</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-amber ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.16} onClick={() => setActiveTab('commission')}>
+          <div className="kpi-icon-orb">
+            <IndianRupee size={23} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Total Commission Collected</span>
+            <p className="kpi-value">
+              ₹<AnimatedNumber value={distribution.totalAdminCommission} decimals={distribution.totalAdminCommission % 1 === 0 ? 0 : 2} />
+            </p>
+            <span className="kpi-sub">
+              Processed: {formatCurrency(stats?.totalPayments || 0)}
+            </span>
+          </div>
+        </MotionCard>
       </div>
 
-      {message && (
-        <div className={`message-banner ${messageType}`}>
-          {message}
-        </div>
-      )}
+      {/* Conversion Funnel */}
+      <CleanupFunnel stages={funnelStages} />
 
-      {/* Stats Cards */}
-      <div className="stats-cards">
-        <div className="stat-card">
-          <div className="stat-icon">💰</div>
-          <div className="stat-info">
-            <h3>Total Commission Collected</h3>
-            <p className="stat-value">₹{distribution.totalAdminCommission.toLocaleString()}</p>
+      {/* Dual Category Utilization & Top Cleaners Overview */}
+      <div className="dual-analytics-grid">
+        <motion.div
+          className="glass-subcard"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, delay: 0.12 }}
+        >
+          <div className="subcard-head">
+            <div>
+              <h3>
+                <Scale size={16} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                Waste Category Utilization
+              </h3>
+              <p>Live distribution across all 6 waste material categories</p>
+            </div>
+          </div>
+          <div className="utilization-flex">
+            <div className="radial-ring-box">
+              <svg width="108" height="108" viewBox="0 0 108 108">
+                <circle
+                  cx="54"
+                  cy="54"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="rgba(203, 213, 225, 0.5)"
+                  strokeWidth="10"
+                />
+                <circle
+                  cx="54"
+                  cy="54"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="url(#cleanGrad)"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  transform="rotate(-90 54 54)"
+                />
+                <defs>
+                  <linearGradient id="cleanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#2563eb" />
+                    <stop offset="100%" stopColor="#10b981" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div className="radial-ring-center">
+                <strong>{completionPct}%</strong>
+                <span>Verified</span>
+              </div>
+            </div>
 
+            <div className="category-chips-grid">
+              <div className="cat-glass-chip c-blue">
+                <span>Plastic</span>
+                <strong>{wasteTypeCounts.plastic}</strong>
+              </div>
+              <div className="cat-glass-chip c-emerald">
+                <span>Organic</span>
+                <strong>{wasteTypeCounts.organic}</strong>
+              </div>
+              <div className="cat-glass-chip c-violet">
+                <span>Electronic</span>
+                <strong>{wasteTypeCounts.electronic}</strong>
+              </div>
+              <div className="cat-glass-chip c-rose">
+                <span>Hazardous</span>
+                <strong>{wasteTypeCounts.hazardous}</strong>
+              </div>
+              <div className="cat-glass-chip c-amber">
+                <span>Mixed</span>
+                <strong>{wasteTypeCounts.mixed}</strong>
+              </div>
+              <div className="cat-glass-chip c-sky">
+                <span>Other</span>
+                <strong>{wasteTypeCounts.other}</strong>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon">📊</div>
-          <div className="stat-info">
-            <h3>Average Commission</h3>
-            <p className="stat-value">₹{(distribution.totalAdminCommission / (stats?.totalJobs || 1)).toLocaleString()}</p>
+        </motion.div>
+
+        <motion.div
+          className="glass-subcard"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, delay: 0.18 }}
+        >
+          <div className="subcard-head">
+            <div>
+              <h3>
+                <Sparkles size={16} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                Financial &amp; Cleaner Snapshot
+              </h3>
+              <p>Instant commission split &amp; cleaner leaderboard summary</p>
+            </div>
           </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon">🎯</div>
-          <div className="stat-info">
-            <h3>Total Payment Processed</h3>
-            <p className="stat-value">{formatCurrency(stats?.totalPayments || 0)}</p>
+          <div className="category-chips-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <div className="cat-glass-chip c-emerald">
+              <span>Cleaner Cash (90%)</span>
+              <strong>{formatCurrency(distribution.totalCleanerCash)}</strong>
+            </div>
+            <div className="cat-glass-chip c-blue">
+              <span>Admin Fee (8%)</span>
+              <strong>{formatCurrency(distribution.totalAdminCommission)}</strong>
+            </div>
+            <div className="cat-glass-chip c-amber">
+              <span>User Points (1%)</span>
+              <strong>{Math.floor(distribution.totalUserPoints)} pts</strong>
+            </div>
+            <div className="cat-glass-chip c-violet">
+              <span>Cleaner Points (1%)</span>
+              <strong>{Math.floor(distribution.totalCleanerPoints)} pts</strong>
+            </div>
           </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon">⭐</div>
-          <div className="stat-info">
-            <h3>Commission Rate</h3>
-            <p className="stat-value">8%</p>
-          </div>
-        </div>
+        </motion.div>
       </div>
 
-      {/* Tabs */}
+      {/* Navigation Tabs */}
       <div className="dashboard-tabs">
-        <button 
+        <button
+          type="button"
           className={activeTab === 'commission' ? 'tab-active' : 'tab'}
           onClick={() => setActiveTab('commission')}
         >
-          💰 Commission Stats
+          📊 Analytics &amp; Graphs
         </button>
-        <button 
-          className={activeTab === 'transactions' ? 'tab-active' : 'tab'}
-          onClick={() => setActiveTab('transactions')}
-        >
-          📋 Recent Transactions
-        </button>
-        <button 
-          className={activeTab === 'monthly' ? 'tab-active' : 'tab'}
-          onClick={() => setActiveTab('monthly')}
-        >
-          📅 Monthly Breakdown
-        </button>
-        <button 
-          className={activeTab === 'users' ? 'tab-active' : 'tab'}
-          onClick={() => setActiveTab('users')}
-        >
-          👥 Users ({users.length})
-        </button>
-        <button 
-          className={activeTab === 'cleaners' ? 'tab-active' : 'tab'}
-          onClick={() => setActiveTab('cleaners')}
-        >
-          🧹 Cleaners ({cleaners.length})
-        </button>
-        <button 
+        <button
+          type="button"
           className={activeTab === 'reports' ? 'tab-active' : 'tab'}
           onClick={() => setActiveTab('reports')}
         >
           📝 All Reports ({reports.length})
         </button>
+        <button
+          type="button"
+          className={activeTab === 'transactions' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('transactions')}
+        >
+          💳 Transactions ({stats?.recentTransactions?.length || 0})
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'users' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('users')}
+        >
+          👥 Users &amp; Cleaners ({users.length})
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'monthly' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('monthly')}
+        >
+          📅 Monthly Breakdown
+        </button>
       </div>
 
-      {/* Commission Stats Section with Charts */}
+      {/* Tab Content */}
       {activeTab === 'commission' && (
-        <div className="section">
-          <AnalyticsCharts 
-            stats={{
-              ...stats,
-              totalAdminCommission: distribution.totalAdminCommission,
-              totalCleanerCash: distribution.totalCleanerCash,
-              totalUserPoints: distribution.totalUserPoints,
-              totalCleanerPoints: distribution.totalCleanerPoints
-            }}
-            monthlyStats={stats?.monthlyStats}
-            recentTransactions={stats?.recentTransactions}
-          />
-        </div>
+        <AnalyticsCharts
+          stats={{
+            ...stats,
+            totalAdminCommission: distribution.totalAdminCommission,
+            totalCleanerCash: distribution.totalCleanerCash,
+            totalUserPoints: distribution.totalUserPoints,
+            totalCleanerPoints: distribution.totalCleanerPoints,
+          }}
+          monthlyStats={stats?.monthlyStats || []}
+          recentTransactions={stats?.recentTransactions || []}
+          reports={reports}
+        />
       )}
 
-      {/* Recent Transactions */}
+      {activeTab === 'reports' && (
+        <DataTable
+          title="Waste Reports Matrix"
+          subtitle="Searchable, sortable & paginated live waste reports stored in MongoDB"
+          data={reports}
+          columns={reportColumns}
+          searchPlaceholder="Search waste reports..."
+          filterAccessor="status"
+          filterOptions={[
+            { value: 'pending', label: 'Pending' },
+            { value: 'accepted', label: 'Accepted' },
+            { value: 'waiting_verification', label: 'Awaiting Verification' },
+            { value: 'completed', label: 'Completed' },
+          ]}
+          emptyMessage="No waste reports yet."
+        />
+      )}
+
       {activeTab === 'transactions' && (
-        <div className="section">
-          <h2>Recent Transactions</h2>
-          {!stats?.recentTransactions || stats.recentTransactions.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">📋</div>
-              <h3>No transactions yet</h3>
-              <p>Transactions will appear here when jobs are completed</p>
-            </div>
-          ) : (
-            <div className="transactions-list">
-              {stats.recentTransactions.map(transaction => {
-                const adminCommission = (transaction.paymentAmount * 8) / 100;
-                const cleanerCash = (transaction.paymentAmount * 90) / 100;
-                const userPoints = (transaction.paymentAmount * 1) / 100;
-                const cleanerPoints = (transaction.paymentAmount * 1) / 100;
-                
-                return (
-                  <div key={transaction._id} className="transaction-card">
-                    <div className="transaction-header">
-                      <div className="transaction-icon">💰</div>
-                      <div className="transaction-info">
-                        <h4>Job Completed</h4>
-                        <p>Amount: {formatCurrency(transaction.paymentAmount)}</p>
-                      </div>
-                    </div>
-                    <div className="transaction-details">
-                      <p><strong>Admin Commission (8%):</strong> {formatCurrency(adminCommission)}</p>
-                      <p><strong>Cleaner Cash (90%):</strong> {formatCurrency(cleanerCash)}</p>
-                      <p><strong>User Points (1%):</strong> {Math.floor(userPoints)} points</p>
-                      <p><strong>Cleaner Points (1%):</strong> {Math.floor(cleanerPoints)} points</p>
-                      <p><strong>Reported by:</strong> {transaction.user?.name || 'Unknown'}</p>
-                      <p><strong>Cleaned by:</strong> {transaction.acceptedBy?.name || 'Unknown'}</p>
-                      <p><strong>Date:</strong> {new Date(transaction.completedAt).toLocaleString()}</p>
-                      <p><strong>Location:</strong> {transaction.location?.address}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <DataTable
+          title="Verified Escrow Settlements"
+          subtitle="Completed cleanup payouts reconciled with 8% admin commission"
+          data={stats?.recentTransactions || []}
+          columns={transactionColumns}
+          searchPlaceholder="Search transactions..."
+          emptyMessage="No completed transactions yet."
+        />
       )}
 
-      {/* Monthly Breakdown */}
+      {activeTab === 'users' && (
+        <DataTable
+          title="Users & Cleaners Directory"
+          subtitle="All platform accounts, wallet balances, and earned eco points"
+          data={users}
+          columns={userColumns}
+          searchPlaceholder="Search users or cleaners..."
+          filterAccessor="role"
+          filterOptions={[
+            { value: 'user', label: 'Reporters (User)' },
+            { value: 'cleaner', label: 'Cleaners' },
+            { value: 'admin', label: 'Admins' },
+          ]}
+          emptyMessage="No users registered."
+        />
+      )}
+
       {activeTab === 'monthly' && (
         <div className="section">
-          <h2>Monthly Commission Breakdown</h2>
           {!stats?.monthlyStats || stats.monthlyStats.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">📅</div>
               <h3>No monthly data yet</h3>
+              <p>Monthly breakdowns appear once jobs are completed.</p>
             </div>
           ) : (
-            <div className="monthly-list">
-              {stats.monthlyStats.map(month => {
+            <div className="jobs-grid">
+              {stats.monthlyStats.map((month) => {
                 const totalAdminCommission = (month.totalAmount * 8) / 100;
                 const totalCleanerCash = (month.totalAmount * 90) / 100;
-                const totalUserPoints = (month.totalAmount * 1) / 100;
-                const totalCleanerPoints = (month.totalAmount * 1) / 100;
-                
                 return (
-                  <div key={`${month._id.year}-${month._id.month}`} className="monthly-card">
-                    <div className="monthly-header">
-                      <h3>{new Date(month._id.year, month._id.month - 1).toLocaleString('default', { month: 'long' })} {month._id.year}</h3>
+                  <MotionCard key={`${month._id.year}-${month._id.month}`} className="job-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <h3 style={{ margin: 0, color: '#0f172a' }}>
+                        {new Date(month._id.year, month._id.month - 1).toLocaleString('default', {
+                          month: 'long',
+                        })}{' '}
+                        {month._id.year}
+                      </h3>
+                      <span className="status-pill completed">{month.totalJobs} Jobs</span>
                     </div>
-                    <div className="monthly-details">
-                      <p><strong>Total Jobs:</strong> {month.totalJobs}</p>
-                      <p><strong>Total Amount:</strong> {formatCurrency(month.totalAmount)}</p>
-                      <p><strong>Admin Commission (8%):</strong> {formatCurrency(totalAdminCommission)}</p>
-                      <p><strong>Cleaner Cash (90%):</strong> {formatCurrency(totalCleanerCash)}</p>
-                      <p><strong>User Points (1%):</strong> {Math.floor(totalUserPoints)} pts</p>
-                      <p><strong>Cleaner Points (1%):</strong> {Math.floor(totalCleanerPoints)} pts</p>
-                    </div>
-                  </div>
+                    <p><strong>Total Processed:</strong> {formatCurrency(month.totalAmount)}</p>
+                    <p><strong>Admin Commission (8%):</strong> {formatCurrency(totalAdminCommission)}</p>
+                    <p><strong>Cleaner Cash (90%):</strong> {formatCurrency(totalCleanerCash)}</p>
+                  </MotionCard>
                 );
               })}
             </div>
@@ -354,161 +629,8 @@ const AdminDashboard = () => {
         </div>
       )}
 
-      {/* All Users Section */}
-      {activeTab === 'users' && (
-        <div className="section">
-          <h2>All Platform Users</h2>
-          {users.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">👥</div>
-              <h3>No users yet</h3>
-            </div>
-          ) : (
-            <div className="users-list">
-              {users.map(userItem => (
-                <div key={userItem._id} className="user-card">
-                  <div className="user-header">
-                    <div className="user-icon">
-                      {userItem.role === 'user' ? '👤' : userItem.role === 'cleaner' ? '🧹' : '👑'}
-                    </div>
-                    <div className="user-info">
-                      <h4>{userItem.name}</h4>
-                      <p>{userItem.email}</p>
-                      <p className="user-role">Role: {userItem.role}</p>
-                    </div>
-                  </div>
-                  <div className="user-stats">
-                    <p><strong>Wallet:</strong> {formatCurrency(userItem.walletBalance)}</p>
-                    <p><strong>Total Earned:</strong> {formatCurrency(userItem.totalEarned)}</p>
-                    <p><strong>Total Spent:</strong> {formatCurrency(userItem.totalSpent)}</p>
-                    {userItem.role === 'cleaner' && (
-                      <>
-                        <p><strong>Jobs Completed:</strong> {userItem.completedJobs}</p>
-                        <p><strong>Rating:</strong> {userItem.rating?.toFixed(1) || 0}⭐</p>
-                      </>
-                    )}
-                    {userItem.role === 'user' && (
-                      <>
-                        <p><strong>Reports Made:</strong> {userItem.totalReports}</p>
-                        <p><strong>Verified:</strong> {userItem.totalVerified}</p>
-                        <p><strong>Rejected:</strong> {userItem.totalRejected}</p>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Cleaners Only Section */}
-      {activeTab === 'cleaners' && (
-        <div className="section">
-          <h2>All Cleaners</h2>
-          {cleaners.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">🧹</div>
-              <h3>No cleaners yet</h3>
-            </div>
-          ) : (
-            <div className="users-list">
-              {cleaners.map(cleaner => (
-                <div key={cleaner._id} className="user-card cleaner-card">
-                  <div className="user-header">
-                    <div className="user-icon">🧹</div>
-                    <div className="user-info">
-                      <h4>{cleaner.name}</h4>
-                      <p>{cleaner.email}</p>
-                      <p className="user-role">Cleaner</p>
-                    </div>
-                  </div>
-                  <div className="user-stats">
-                    <p><strong>Wallet:</strong> {formatCurrency(cleaner.walletBalance)}</p>
-                    <p><strong>Total Earned:</strong> {formatCurrency(cleaner.totalEarned)}</p>
-                    <p><strong>Jobs Completed:</strong> {cleaner.completedJobs}</p>
-                    <p><strong>Rating:</strong> {cleaner.rating?.toFixed(1) || 0}⭐ ({cleaner.totalRatings} ratings)</p>
-                    <p><strong>Rejected Jobs:</strong> {cleaner.totalRejected}</p>
-                    <p><strong>Points Earned:</strong> {Math.floor(cleaner.totalPointsEarned || 0)} pts</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* All Reports Section */}
-      {activeTab === 'reports' && (
-        <div className="section">
-          <h2>All Waste Reports</h2>
-          {reports.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">📝</div>
-              <h3>No reports yet</h3>
-            </div>
-          ) : (
-            <div className="reports-list">
-              {reports.map(report => {
-                const adminCommission = (report.paymentAmount * 8) / 100;
-                const cleanerCash = (report.paymentAmount * 90) / 100;
-                const userPoints = (report.paymentAmount * 1) / 100;
-                const cleanerPoints = (report.paymentAmount * 1) / 100;
-                
-                return (
-                  <div key={report._id} className="report-card">
-                    <img src={report.imageUrl} alt="Waste" className="report-thumb" />
-                    <div className="report-info">
-                      <div className="report-header">
-                        <div className={`status-badge ${report.status}`}>
-                          {report.status === 'pending' ? '💰 Pending' : 
-                           report.status === 'accepted' ? '✓ Accepted' :
-                           report.status === 'in-progress' ? '🔄 In Progress' :
-                           report.status === 'waiting_verification' ? '⏳ Awaiting Verification' :
-                           report.status === 'completed' ? '✅ Completed' : report.status}
-                        </div>
-                        <div className="reward">{formatCurrency(report.paymentAmount)}</div>
-                      </div>
-                      <p className="report-location">📍 {report.location?.address}</p>
-                      <p className="report-desc">{report.description.substring(0, 100)}</p>
-                      <div className="report-meta">
-                        <span>Reported by: {report.user?.name || 'Unknown'}</span>
-                        <span>Cleaned by: {report.acceptedBy?.name || 'Not assigned'}</span>
-                        <span>📅 {new Date(report.createdAt).toLocaleDateString()}</span>
-                      </div>
-                      <div className="commission-info">
-                        <span>💰 Admin (8%): {formatCurrency(adminCommission)}</span>
-                        <span>🧹 Cleaner Cash (90%): {formatCurrency(cleanerCash)}</span>
-                        <span>⭐ User Points (1%): {Math.floor(userPoints)} pts</span>
-                        <span>⭐ Cleaner Points (1%): {Math.floor(cleanerPoints)} pts</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Quick Actions */}
-      <div className="quick-actions">
-        <button onClick={fetchData} className="action-btn primary">
-          🔄 Refresh Data
-        </button>
-        <button onClick={logout} className="action-btn secondary">
-          🚪 Logout
-        </button>
-      </div>
-
-      {/* AI Chatbot - Floating Assistant */}
-      <AIChatbot 
-        stats={stats}
-        users={users}
-        cleaners={cleaners}
-        reports={reports}
-      />
-    </div>
+      <AIChatbot stats={stats} users={users} cleaners={cleaners} reports={reports} />
+    </AnimatedPage>
   );
 };
 

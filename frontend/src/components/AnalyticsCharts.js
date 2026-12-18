@@ -10,12 +10,23 @@ import {
   ArcElement,
   PointElement,
   LineElement,
-  Filler
+  Filler,
 } from 'chart.js';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
+import { motion } from 'framer-motion';
+import {
+  Sparkles,
+  TrendingUp,
+  PieChart,
+  BarChart3,
+  Activity,
+  CheckCircle2,
+  Coins,
+  Award,
+} from 'lucide-react';
+import { AnimatedNumber } from './MotionPrimitives';
 import './AnalyticsCharts.css';
 
-// Register ChartJS components
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -29,8 +40,7 @@ ChartJS.register(
   Filler
 );
 
-const AnalyticsCharts = ({ stats, monthlyStats, recentTransactions }) => {
-  // Calculate actual commission distribution values
+const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], reports = [] }) => {
   const calculateDistribution = () => {
     let totalAdminCommission = 0;
     let totalCleanerCash = 0;
@@ -39,8 +49,8 @@ const AnalyticsCharts = ({ stats, monthlyStats, recentTransactions }) => {
     let totalPayments = 0;
 
     if (recentTransactions && recentTransactions.length > 0) {
-      recentTransactions.forEach(transaction => {
-        const paymentAmount = transaction.paymentAmount;
+      recentTransactions.forEach((transaction) => {
+        const paymentAmount = transaction.paymentAmount || 0;
         totalAdminCommission += (paymentAmount * 8) / 100;
         totalCleanerCash += (paymentAmount * 90) / 100;
         totalUserPoints += (paymentAmount * 1) / 100;
@@ -60,693 +70,570 @@ const AnalyticsCharts = ({ stats, monthlyStats, recentTransactions }) => {
       totalCleanerCash,
       totalUserPoints,
       totalCleanerPoints,
-      totalPayments
+      totalPayments,
     };
   };
 
   const distribution = calculateDistribution();
 
-  // Generate daily transaction data from recent transactions
   const getDailyTransactionData = () => {
     const last7Days = [];
     const dailyTotals = new Array(7).fill(0);
     const dailyCounts = new Array(7).fill(0);
-    
+
     for (let i = 6; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
-      last7Days.push(date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
+      last7Days.push(
+        date.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })
+      );
     }
-    
+
     if (recentTransactions && recentTransactions.length > 0) {
-      recentTransactions.forEach(transaction => {
+      recentTransactions.forEach((transaction) => {
+        if (!transaction.completedAt) return;
         const transactionDate = new Date(transaction.completedAt);
         const today = new Date();
-        const diffDays = Math.floor((today - transactionDate) / (1000 * 60 * 60 * 24));
-        
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const startOfTxn = new Date(
+          transactionDate.getFullYear(),
+          transactionDate.getMonth(),
+          transactionDate.getDate()
+        );
+        const diffDays = Math.round((startOfToday - startOfTxn) / (1000 * 60 * 60 * 24));
         if (diffDays >= 0 && diffDays < 7) {
           const index = 6 - diffDays;
-          dailyTotals[index] += transaction.paymentAmount;
+          dailyTotals[index] += transaction.paymentAmount || 0;
           dailyCounts[index] += 1;
         }
       });
     }
-    
+
     return { labels: last7Days, totals: dailyTotals, counts: dailyCounts };
   };
 
-  // Generate weekly trend data
-  const getWeeklyTrendData = () => {
-    const weeks = [];
-    const weeklyTotals = [];
-    const weeklyCounts = [];
-    
-    if (monthlyStats && monthlyStats.length > 0) {
-      monthlyStats.slice(0, 4).forEach((month, index) => {
-        const weekCount = Math.ceil(month.totalJobs / 4) || 1;
-        weeks.push(`${new Date(month._id.year, month._id.month - 1).toLocaleString('default', { month: 'short' })} Week ${index + 1}`);
-        weeklyTotals.push(month.totalAmount / weekCount);
-        weeklyCounts.push(month.totalJobs / weekCount);
-      });
-    }
-    
-    return { labels: weeks, totals: weeklyTotals, counts: weeklyCounts };
+  const dailyData = getDailyTransactionData();
+
+  const wasteCounts = {
+    plastic: 0,
+    organic: 0,
+    electronic: 0,
+    hazardous: 0,
+    mixed: 0,
+    other: 0,
   };
 
-  const dailyData = getDailyTransactionData();
-  const weeklyData = getWeeklyTrendData();
+  if (stats?.reportsByType && Array.isArray(stats.reportsByType) && stats.reportsByType.length > 0) {
+    stats.reportsByType.forEach((item) => {
+      if (item?._id && Object.prototype.hasOwnProperty.call(wasteCounts, item._id)) {
+        wasteCounts[item._id] = item.count || 0;
+      }
+    });
+  } else if (Array.isArray(reports) && reports.length > 0) {
+    reports.forEach((r) => {
+      if (r?.wasteType && Object.prototype.hasOwnProperty.call(wasteCounts, r.wasteType)) {
+        wasteCounts[r.wasteType] += 1;
+      }
+    });
+  }
 
-  // Daily Transaction Amount Line Chart
+  const severityCounts = { low: 0, medium: 0, high: 0, critical: 0 };
+  (reports || []).forEach((r) => {
+    if (r?.severity && Object.prototype.hasOwnProperty.call(severityCounts, r.severity)) {
+      severityCounts[r.severity] += 1;
+    }
+  });
+
+  const wasteTypeBarData = {
+    labels: ['Plastic', 'Organic', 'Electronic', 'Hazardous', 'Mixed', 'Other'],
+    datasets: [
+      {
+        label: 'Reports Count',
+        data: [
+          wasteCounts.plastic,
+          wasteCounts.organic,
+          wasteCounts.electronic,
+          wasteCounts.hazardous,
+          wasteCounts.mixed,
+          wasteCounts.other,
+        ],
+        backgroundColor: [
+          'rgba(59, 130, 246, 0.82)',
+          'rgba(16, 185, 129, 0.82)',
+          'rgba(139, 92, 246, 0.82)',
+          'rgba(239, 68, 68, 0.82)',
+          'rgba(245, 158, 11, 0.82)',
+          'rgba(14, 165, 233, 0.82)',
+        ],
+        borderRadius: 10,
+        borderSkipped: false,
+      },
+    ],
+  };
+
+  const severityBarData = {
+    labels: ['Low', 'Medium', 'High', 'Critical'],
+    datasets: [
+      {
+        label: 'Reports by Severity',
+        data: [
+          severityCounts.low,
+          severityCounts.medium,
+          severityCounts.high,
+          severityCounts.critical,
+        ],
+        backgroundColor: [
+          'rgba(34, 197, 94, 0.82)',
+          'rgba(245, 158, 11, 0.82)',
+          'rgba(249, 115, 22, 0.82)',
+          'rgba(239, 68, 68, 0.82)',
+        ],
+        borderRadius: 10,
+      },
+    ],
+  };
+
+  const commissionDistributionData = {
+    labels: ['Cleaner Cash (90%)', 'Admin Commission (8%)', 'User Points (1%)', 'Cleaner Points (1%)'],
+    datasets: [
+      {
+        data: [
+          distribution.totalCleanerCash,
+          distribution.totalAdminCommission,
+          distribution.totalUserPoints,
+          distribution.totalCleanerPoints,
+        ],
+        backgroundColor: ['#10b981', '#2563eb', '#f59e0b', '#8b5cf6'],
+        borderColor: '#ffffff',
+        borderWidth: 3,
+      },
+    ],
+  };
+
   const dailyTransactionData = {
     labels: dailyData.labels,
     datasets: [
       {
-        label: 'Transaction Amount (₹)',
+        label: 'Transaction Volume (₹)',
         data: dailyData.totals,
-        backgroundColor: 'rgba(76, 175, 80, 0.2)',
-        borderColor: '#4caf50',
+        backgroundColor: 'rgba(37, 99, 235, 0.14)',
+        borderColor: '#2563eb',
         borderWidth: 3,
         tension: 0.4,
         fill: true,
-        pointBackgroundColor: '#4caf50',
-        pointBorderColor: '#fff',
+        pointBackgroundColor: '#2563eb',
+        pointBorderColor: '#ffffff',
         pointBorderWidth: 2,
         pointRadius: 5,
-        pointHoverRadius: 7,
-        pointStyle: 'circle',
-      }
-    ]
+      },
+    ],
   };
 
-  // Daily Transaction Count Line Chart
-  const dailyTransactionCountData = {
+  const dailyCountData = {
     labels: dailyData.labels,
     datasets: [
       {
-        label: 'Number of Transactions',
+        label: 'Completed Cleanups',
         data: dailyData.counts,
-        backgroundColor: 'rgba(33, 150, 243, 0.2)',
-        borderColor: '#2196f3',
+        backgroundColor: 'rgba(16, 185, 129, 0.16)',
+        borderColor: '#10b981',
         borderWidth: 3,
         tension: 0.4,
         fill: true,
-        pointBackgroundColor: '#2196f3',
-        pointBorderColor: '#fff',
+        pointBackgroundColor: '#10b981',
+        pointBorderColor: '#ffffff',
         pointBorderWidth: 2,
         pointRadius: 5,
-        pointHoverRadius: 7,
-        pointStyle: 'circle',
-      }
-    ]
-  };
-
-  // Weekly Revenue Trend
-  const weeklyRevenueData = {
-    labels: weeklyData.labels,
-    datasets: [
-      {
-        label: 'Weekly Revenue (₹)',
-        data: weeklyData.totals,
-        backgroundColor: 'rgba(255, 152, 0, 0.2)',
-        borderColor: '#ff9800',
-        borderWidth: 3,
-        tension: 0.4,
-        fill: true,
-        pointBackgroundColor: '#ff9800',
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        pointRadius: 5,
-        pointHoverRadius: 7,
-        pointStyle: 'circle',
-      }
-    ]
-  };
-
-  // Cumulative Revenue Growth Chart
-  const getCumulativeRevenueData = () => {
-    let cumulativeTotal = 0;
-    const cumulativeData = [];
-    
-    if (recentTransactions && recentTransactions.length > 0) {
-      [...recentTransactions].reverse().forEach(transaction => {
-        cumulativeTotal += transaction.paymentAmount;
-        cumulativeData.push(cumulativeTotal);
-      });
-    }
-    
-    return {
-      labels: recentTransactions?.map((_, index) => `Txn ${index + 1}`).reverse() || [],
-      data: cumulativeData
-    };
-  };
-  
-  const cumulativeData = getCumulativeRevenueData();
-  
-  const cumulativeRevenueData = {
-    labels: cumulativeData.labels,
-    datasets: [
-      {
-        label: 'Cumulative Revenue (₹)',
-        data: cumulativeData.data,
-        backgroundColor: 'rgba(156, 39, 176, 0.2)',
-        borderColor: '#9c27b0',
-        borderWidth: 3,
-        tension: 0.4,
-        fill: true,
-        pointBackgroundColor: '#9c27b0',
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        pointRadius: 4,
-        pointHoverRadius: 6,
-        pointStyle: 'circle',
-      }
-    ]
-  };
-
-  // Commission Distribution Pie Chart Data
-  const commissionDistributionData = {
-    labels: ['Admin Commission (8%)', 'Cleaner Cash (90%)', 'User Points (1%)', 'Cleaner Points (1%)'],
-    datasets: [
-      {
-        data: [
-          distribution.totalAdminCommission,
-          distribution.totalCleanerCash,
-          distribution.totalUserPoints,
-          distribution.totalCleanerPoints
-        ],
-        backgroundColor: ['#667eea', '#4caf50', '#ff9800', '#9c27b0'],
-        borderColor: ['#5a67d8', '#45a049', '#f57c00', '#7b1fa2'],
-        borderWidth: 2,
-      }
-    ]
-  };
-
-  // Commission Trend Chart Data (Monthly)
-  const commissionTrendData = {
-    labels: monthlyStats?.map(month => 
-      `${new Date(month._id.year, month._id.month - 1).toLocaleString('default', { month: 'short' })} ${month._id.year}`
-    ).reverse() || [],
-    datasets: [
-      {
-        label: 'Admin Commission (8%)',
-        data: monthlyStats?.map(month => (month.totalAmount * 8) / 100).reverse() || [],
-        backgroundColor: 'rgba(102, 126, 234, 0.2)',
-        borderColor: '#667eea',
-        borderWidth: 3,
-        tension: 0.4,
-        fill: true,
-        pointBackgroundColor: '#667eea',
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        pointRadius: 5,
-        pointHoverRadius: 7,
       },
+    ],
+  };
+
+  const monthlyLabels =
+    monthlyStats && monthlyStats.length > 0
+      ? [...monthlyStats]
+          .reverse()
+          .map(
+            (m) =>
+              `${new Date(m._id.year, m._id.month - 1).toLocaleString('default', {
+                month: 'short',
+              })} ${m._id.year}`
+          )
+      : ['Current'];
+
+  const commissionTrendData = {
+    labels: monthlyLabels,
+    datasets: [
       {
         label: 'Cleaner Cash (90%)',
-        data: monthlyStats?.map(month => (month.totalAmount * 90) / 100).reverse() || [],
-        backgroundColor: 'rgba(76, 175, 80, 0.2)',
-        borderColor: '#4caf50',
+        data:
+          monthlyStats && monthlyStats.length > 0
+            ? [...monthlyStats].reverse().map((m) => (m.totalAmount * 90) / 100)
+            : [0],
+        backgroundColor: 'rgba(16, 185, 129, 0.16)',
+        borderColor: '#10b981',
         borderWidth: 3,
-        tension: 0.4,
+        tension: 0.35,
         fill: true,
-        pointBackgroundColor: '#4caf50',
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        pointRadius: 5,
-        pointHoverRadius: 7,
-      }
-    ]
-  };
-
-  // Jobs Trend Chart Data
-  const jobsTrendData = {
-    labels: monthlyStats?.map(month => 
-      `${new Date(month._id.year, month._id.month - 1).toLocaleString('default', { month: 'short' })} ${month._id.year}`
-    ).reverse() || [],
-    datasets: [
+      },
       {
-        label: 'Completed Jobs',
-        data: monthlyStats?.map(month => month.totalJobs).reverse() || [],
-        backgroundColor: 'rgba(255, 152, 0, 0.2)',
-        borderColor: '#ff9800',
+        label: 'Admin Commission (8%)',
+        data:
+          monthlyStats && monthlyStats.length > 0
+            ? [...monthlyStats].reverse().map((m) => (m.totalAmount * 8) / 100)
+            : [0],
+        backgroundColor: 'rgba(37, 99, 235, 0.18)',
+        borderColor: '#2563eb',
         borderWidth: 3,
-        tension: 0.4,
+        tension: 0.35,
         fill: true,
-        pointBackgroundColor: '#ff9800',
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        pointRadius: 5,
-        pointHoverRadius: 7,
-      }
-    ]
+      },
+    ],
   };
 
-  // Waste Type Distribution Chart - FIXED with sample data
-  const getWasteTypeData = () => {
-    // Default sample data for waste types
-    let wasteData = {
-      plastic: 0,
-      organic: 0,
-      electronic: 0,
-      hazardous: 0,
-      mixed: 0,
-      other: 0
-    };
-    
-    // If we have reports data from stats, use it
-    if (stats?.reportsByType && Array.isArray(stats.reportsByType) && stats.reportsByType.length > 0) {
-      stats.reportsByType.forEach(item => {
-        if (item && item._id && wasteData.hasOwnProperty(item._id)) {
-          wasteData[item._id] = item.count || 0;
-        }
-      });
-    } else if (stats?.reportsByType && typeof stats.reportsByType === 'object') {
-      // Handle object format
-      Object.keys(stats.reportsByType).forEach(key => {
-        if (wasteData.hasOwnProperty(key)) {
-          wasteData[key] = stats.reportsByType[key] || 0;
-        }
-      });
-    }
-    
-    // If no data, use sample data for demo
-    // Only show real data (no sample data fallback)
-    
-    return {
-      labels: ['Plastic', 'Organic', 'Electronic', 'Hazardous', 'Mixed', 'Other'],
-      datasets: [{
-        data: [
-          wasteData.plastic,
-          wasteData.organic,
-          wasteData.electronic,
-          wasteData.hazardous,
-          wasteData.mixed,
-          wasteData.other
-        ],
-        backgroundColor: ['#667eea', '#4caf50', '#ff9800', '#f44336', '#9c27b0', '#00bcd4'],
-        borderColor: ['#5a67d8', '#45a049', '#f57c00', '#d32f2f', '#7b1fa2', '#0097a7'],
-        borderWidth: 2,
-      }]
-    };
-  };
-
-  const lineOptions = {
+  const baseScaleOptions = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: {
         position: 'top',
         labels: {
-          font: { size: 11, weight: 'bold' },
+          color: '#334155',
+          font: { size: 11, weight: '600' },
           usePointStyle: true,
-          boxWidth: 10,
-          color: '#c8e6c9'
-        }
+          boxWidth: 9,
+        },
       },
       tooltip: {
-        backgroundColor: 'rgba(0,0,0,0.8)',
+        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+        titleColor: '#f8fafc',
+        bodyColor: '#e2e8f0',
         padding: 10,
-        callbacks: {
-          label: function(context) {
-            let label = context.dataset.label || '';
-            if (label) label += ': ';
-            if (context.parsed.y !== undefined) {
-              label += '₹' + context.parsed.y.toLocaleString();
-            }
-            return label;
-          }
-        }
-      }
+        cornerRadius: 10,
+      },
     },
     scales: {
       y: {
         beginAtZero: true,
-        grid: { color: 'rgba(255,255,255,0.05)' },
-        ticks: { 
-          callback: function(value) { return '₹' + value.toLocaleString(); },
-          color: '#a5d6a7'
-        }
+        grid: { color: 'rgba(148, 163, 184, 0.18)' },
+        ticks: { color: '#475569', font: { size: 11 } },
       },
       x: {
         grid: { display: false },
-        ticks: { color: '#a5d6a7' }
-      }
-    }
+        ticks: { color: '#475569', font: { size: 11 } },
+      },
+    },
   };
 
-  const countLineOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'top',
-        labels: {
-          font: { size: 11, weight: 'bold' },
-          usePointStyle: true,
-          boxWidth: 10,
-          color: '#c8e6c9'
-        }
-      },
-      tooltip: {
-        backgroundColor: 'rgba(0,0,0,0.8)',
-        padding: 10,
-        callbacks: {
-          label: function(context) {
-            let label = context.dataset.label || '';
-            if (label) label += ': ';
-            label += context.parsed.y + ' transactions';
-            return label;
-          }
-        }
-      }
-    },
+  const countBarOptions = {
+    ...baseScaleOptions,
     scales: {
+      ...baseScaleOptions.scales,
       y: {
-        beginAtZero: true,
-        grid: { color: 'rgba(255,255,255,0.05)' },
-        ticks: { 
-          stepSize: 1,
-          color: '#a5d6a7'
-        }
+        ...baseScaleOptions.scales.y,
+        suggestedMax: 5,
+        ticks: { ...baseScaleOptions.scales.y.ticks, stepSize: 1 },
       },
+    },
+  };
+
+  const currencyLineOptions = {
+    ...baseScaleOptions,
+    scales: {
+      ...baseScaleOptions.scales,
+      y: {
+        ...baseScaleOptions.scales.y,
+        suggestedMax: 500,
+        ticks: {
+          color: '#475569',
+          callback: (val) => `₹${Number(val).toLocaleString('en-IN')}`,
+        },
+      },
+    },
+  };
+
+  const horizontalBarOptions = {
+    ...baseScaleOptions,
+    indexAxis: 'y',
+    scales: {
       x: {
+        beginAtZero: true,
+        suggestedMax: 5,
+        grid: { color: 'rgba(148, 163, 184, 0.18)' },
+        ticks: { color: '#475569', stepSize: 1 },
+      },
+      y: {
         grid: { display: false },
-        ticks: { color: '#a5d6a7' }
-      }
-    }
+        ticks: { color: '#334155', font: { weight: '600' } },
+      },
+    },
   };
 
   const doughnutOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    cutout: '64%',
     plugins: {
       legend: {
         position: 'bottom',
         labels: {
-          font: { size: 10 },
+          color: '#334155',
+          font: { size: 11, weight: '600' },
           usePointStyle: true,
-          padding: 10,
-          color: '#c8e6c9'
-        }
+          padding: 12,
+        },
       },
       tooltip: {
-        callbacks: {
-          label: function(context) {
-            const label = context.label || '';
-            const value = context.raw || 0;
-            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-            return `${label}: ${value} reports (${percentage}%)`;
-          }
-        }
-      }
-    }
+        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+        padding: 10,
+        cornerRadius: 10,
+      },
+    },
   };
 
-  const wasteTypeData = getWasteTypeData();
-  const totalWasteReports = wasteTypeData.datasets[0].data.reduce((a, b) => a + b, 0);
+  const totalWasteReports = Object.values(wasteCounts).reduce((a, b) => a + b, 0);
+  const topWasteEntry = Object.entries(wasteCounts).sort((a, b) => b[1] - a[1])[0];
+  const avgCommission = stats?.totalJobs > 0 ? distribution.totalAdminCommission / stats.totalJobs : 0;
+  const dailyAvg = dailyData.totals.reduce((a, b) => a + b, 0) / 7;
 
   return (
     <div className="analytics-container">
-      {/* AI Insight Card */}
-      <div className="ai-insights">
-        <div className="insight-card">
-          <div className="insight-icon">🤖</div>
-          <div className="insight-content">
-            <h4>AI Platform Insight</h4>
-            <p>
-              {stats?.totalJobs > 0 
-                ? `📈 Platform has generated ₹${(distribution.totalAdminCommission).toLocaleString()} in commission from ${stats.totalJobs} completed jobs. Average commission per job: ₹${(distribution.totalAdminCommission / stats.totalJobs).toLocaleString()}. Daily transactions are trending ${dailyData.totals[dailyData.totals.length - 1] > dailyData.totals[0] ? 'upward 📈' : 'downward 📉'}.`
-                : `🌱 Platform is in early stage. Complete more jobs to see growth!`}
-            </p>
-          </div>
+      {/* AI Platform Insight Glass Strip */}
+      <motion.div
+        className="insight-glass-banner"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45 }}
+      >
+        <div className="insight-glass-icon">
+          <Sparkles size={24} />
         </div>
-      </div>
+        <div className="insight-glass-body">
+          <h4>Platform Telemetry Summary</h4>
+          <p>
+            {stats?.totalJobs > 0
+              ? `Generated ₹${distribution.totalAdminCommission.toLocaleString('en-IN', {
+                  maximumFractionDigits: 2,
+                })} in platform commission from ${stats.totalJobs} verified cleanup(s). Average commission per job is ₹${avgCommission.toLocaleString(
+                  'en-IN',
+                  { maximumFractionDigits: 2 }
+                )}.`
+              : 'Platform is live and awaiting completed cleanups to populate revenue trends.'}
+          </p>
+        </div>
+      </motion.div>
 
-      {/* Money Transaction Line Charts Section */}
-      <div className="section-header">
-        <h3>💰 Money Transaction Analytics</h3>
-        <p>Track daily and weekly transaction trends</p>
-      </div>
-
+      {/* Primary Charts Grid */}
       <div className="charts-grid">
-        {/* Daily Transaction Amount Line Chart */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>📅 Daily Transaction Amount</h3>
-            <p>Last 7 days transaction volume (₹)</p>
-          </div>
-          <div className="chart-container">
-            <Line data={dailyTransactionData} options={lineOptions} />
-          </div>
-          <div className="chart-stats">
-            <div className="stat-item">
-              <span className="stat-label">Total (7 days)</span>
-              <span className="stat-value">₹{dailyData.totals.reduce((a, b) => a + b, 0).toLocaleString()}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Daily Average</span>
-              <span className="stat-value">₹{(dailyData.totals.reduce((a, b) => a + b, 0) / 7).toLocaleString()}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Highest Day</span>
-              <span className="stat-value">₹{Math.max(...dailyData.totals).toLocaleString()}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Peak Day</span>
-              <span className="stat-value">{dailyData.labels[dailyData.totals.indexOf(Math.max(...dailyData.totals))]}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Daily Transaction Count Line Chart */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>📊 Daily Transaction Count</h3>
-            <p>Number of transactions per day</p>
-          </div>
-          <div className="chart-container">
-            <Line data={dailyTransactionCountData} options={countLineOptions} />
-          </div>
-          <div className="chart-stats">
-            <div className="stat-item">
-              <span className="stat-label">Total Transactions</span>
-              <span className="stat-value">{dailyData.counts.reduce((a, b) => a + b, 0)}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Avg Daily</span>
-              <span className="stat-value">{(dailyData.counts.reduce((a, b) => a + b, 0) / 7).toFixed(1)}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Busiest Day</span>
-              <span className="stat-value">{Math.max(...dailyData.counts)} transactions</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Peak Day</span>
-              <span className="stat-value">{dailyData.labels[dailyData.counts.indexOf(Math.max(...dailyData.counts))]}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="charts-grid">
-        {/* Weekly Revenue Trend */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>📈 Weekly Revenue Trend</h3>
-            <p>Estimated weekly revenue based on monthly data</p>
-          </div>
-          <div className="chart-container">
-            <Line data={weeklyRevenueData} options={lineOptions} />
-          </div>
-          <div className="chart-stats">
-            <div className="stat-item">
-              <span className="stat-label">Projected Weekly Avg</span>
-              <span className="stat-value">₹{(weeklyData.totals.reduce((a, b) => a + b, 0) / (weeklyData.totals.length || 1)).toLocaleString()}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Growth Trend</span>
-              <span className="stat-value">
-                {weeklyData.totals.length > 1 && weeklyData.totals[weeklyData.totals.length - 1] > weeklyData.totals[0] ? '📈 Upward' : '📉 Downward'}
+        <motion.div
+          className="chart-glass-card"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.05 }}
+          whileHover={{ y: -4 }}
+        >
+          <div className="chart-glass-header">
+            <div className="chart-title-wrap">
+              <span className="chart-pill-icon tone-blue">
+                <BarChart3 size={16} />
               </span>
+              <div>
+                <h3>Waste Type Volume</h3>
+                <p>Report counts grouped by material category</p>
+              </div>
             </div>
+            <span className="chart-badge-pill">{totalWasteReports} Total</span>
           </div>
-        </div>
+          <div className="chart-canvas-box">
+            <Bar data={wasteTypeBarData} options={countBarOptions} />
+          </div>
+        </motion.div>
 
-        {/* Cumulative Revenue Growth */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>📈 Cumulative Revenue Growth</h3>
-            <p>Running total of platform revenue over time</p>
-          </div>
-          <div className="chart-container">
-            <Line data={cumulativeRevenueData} options={lineOptions} />
-          </div>
-          <div className="chart-stats">
-            <div className="stat-item">
-              <span className="stat-label">Total Revenue</span>
-              <span className="stat-value">₹{cumulativeData.data[cumulativeData.data.length - 1]?.toLocaleString() || 0}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Growth Rate</span>
-              <span className="stat-value">
-                {cumulativeData.data.length > 1 
-                  ? `+${((cumulativeData.data[cumulativeData.data.length - 1] - cumulativeData.data[0]) / (cumulativeData.data[0] || 1) * 100).toFixed(1)}%`
-                  : '0%'}
+        <motion.div
+          className="chart-glass-card"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.1 }}
+          whileHover={{ y: -4 }}
+        >
+          <div className="chart-glass-header">
+            <div className="chart-title-wrap">
+              <span className="chart-pill-icon tone-emerald">
+                <PieChart size={16} />
               </span>
+              <div>
+                <h3>Payout &amp; Commission Split</h3>
+                <p>90% Cleaner Cash • 8% Admin • 2% Eco Points</p>
+              </div>
             </div>
+            <span className="chart-badge-pill">
+              ₹{distribution.totalPayments.toLocaleString('en-IN')}
+            </span>
           </div>
-        </div>
-      </div>
-
-      {/* Commission & Jobs Trend Section */}
-      <div className="section-header">
-        <h3>📊 Commission & Performance Analytics</h3>
-        <p>Monthly trends and distribution analysis</p>
-      </div>
-
-      <div className="charts-grid">
-        {/* Commission Trend Chart */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>📈 Commission & Revenue Trend</h3>
-            <p>Monthly commission (8%) and cleaner earnings (90%)</p>
-          </div>
-          <div className="chart-container">
-            <Line data={commissionTrendData} options={lineOptions} />
-          </div>
-        </div>
-
-        {/* Jobs Trend Chart */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>📊 Jobs Completed Trend</h3>
-            <p>Monthly job completion statistics</p>
-          </div>
-          <div className="chart-container">
-            <Line data={jobsTrendData} options={lineOptions} />
-          </div>
-        </div>
-
-        {/* Commission Distribution Pie Chart */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>💰 Commission Distribution</h3>
-            <p>Platform vs Cleaner earnings breakdown (8% | 90% | 1% | 1%)</p>
-          </div>
-          <div className="chart-container doughnut">
-            <Doughnut data={commissionDistributionData} options={doughnutOptions} />
-          </div>
-          <div className="chart-stats">
-            <div className="stat-item">
-              <span className="stat-label">Admin Commission (8%):</span>
-              <span className="stat-value">₹{distribution.totalAdminCommission.toLocaleString()}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Cleaner Cash (90%):</span>
-              <span className="stat-value">₹{distribution.totalCleanerCash.toLocaleString()}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">User Points (1%):</span>
-              <span className="stat-value">{Math.floor(distribution.totalUserPoints)} pts</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Cleaner Points (1%):</span>
-              <span className="stat-value">{Math.floor(distribution.totalCleanerPoints)} pts</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Waste Type Distribution - FIXED */}
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>🗑️ Waste Type Distribution</h3>
-            <p>Most common waste types reported</p>
-          </div>
-          <div className="chart-container doughnut">
-            {totalWasteReports > 0 ? (
-              <Doughnut data={wasteTypeData} options={doughnutOptions} />
+          <div className="chart-canvas-box doughnut">
+            {distribution.totalPayments > 0 ? (
+              <Doughnut data={commissionDistributionData} options={doughnutOptions} />
             ) : (
-              <div className="no-data-message">No waste type data available</div>
+              <div className="no-data-message">No completed payouts yet</div>
             )}
           </div>
-          <div className="chart-stats">
-            <div className="stat-item">
-              <span className="stat-label">Total Reports</span>
-              <span className="stat-value">{totalWasteReports}</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-label">Top Type</span>
-              <span className="stat-value">
-                {wasteTypeData.labels[wasteTypeData.datasets[0].data.indexOf(Math.max(...wasteTypeData.datasets[0].data))]}
+        </motion.div>
+
+        <motion.div
+          className="chart-glass-card"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.15 }}
+          whileHover={{ y: -4 }}
+        >
+          <div className="chart-glass-header">
+            <div className="chart-title-wrap">
+              <span className="chart-pill-icon tone-sky">
+                <TrendingUp size={16} />
               </span>
+              <div>
+                <h3>7-Day Transaction Volume</h3>
+                <p>Daily verified cleanup escrow settlements (₹)</p>
+              </div>
             </div>
-            <div className="stat-item">
-              <span className="stat-label">Most Common</span>
-              <span className="stat-value">{Math.max(...wasteTypeData.datasets[0].data)} reports</span>
+            <span className="chart-badge-pill">
+              Avg ₹{dailyAvg.toLocaleString('en-IN', { maximumFractionDigits: 2 })}/day
+            </span>
+          </div>
+          <div className="chart-canvas-box">
+            <Line data={dailyTransactionData} options={currencyLineOptions} />
+          </div>
+        </motion.div>
+
+        <motion.div
+          className="chart-glass-card"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.2 }}
+          whileHover={{ y: -4 }}
+        >
+          <div className="chart-glass-header">
+            <div className="chart-title-wrap">
+              <span className="chart-pill-icon tone-violet">
+                <Activity size={16} />
+              </span>
+              <div>
+                <h3>Daily Completed Cleanups</h3>
+                <p>Number of verified jobs completed per day</p>
+              </div>
             </div>
-            <div className="stat-item">
-              <span className="stat-label">Categories</span>
-              <span className="stat-value">6 types</span>
+            <span className="chart-badge-pill">
+              {dailyData.counts.reduce((a, b) => a + b, 0)} Jobs
+            </span>
+          </div>
+          <div className="chart-canvas-box">
+            <Line data={dailyCountData} options={countBarOptions} />
+          </div>
+        </motion.div>
+
+        <motion.div
+          className="chart-glass-card"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.25 }}
+          whileHover={{ y: -4 }}
+        >
+          <div className="chart-glass-header">
+            <div className="chart-title-wrap">
+              <span className="chart-pill-icon tone-emerald">
+                <Coins size={16} />
+              </span>
+              <div>
+                <h3>Monthly Revenue &amp; Payouts</h3>
+                <p>Cleaner earnings vs. platform commission over time</p>
+              </div>
             </div>
           </div>
-        </div>
+          <div className="chart-canvas-box">
+            <Line data={commissionTrendData} options={currencyLineOptions} />
+          </div>
+        </motion.div>
+
+        <motion.div
+          className="chart-glass-card"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.3 }}
+          whileHover={{ y: -4 }}
+        >
+          <div className="chart-glass-header">
+            <div className="chart-title-wrap">
+              <span className="chart-pill-icon tone-amber">
+                <Award size={16} />
+              </span>
+              <div>
+                <h3>Severity Distribution</h3>
+                <p>Urgency profile across reported waste locations</p>
+              </div>
+            </div>
+          </div>
+          <div className="chart-canvas-box">
+            <Bar data={severityBarData} options={horizontalBarOptions} />
+          </div>
+        </motion.div>
       </div>
 
-      {/* Performance Metrics */}
-      <div className="performance-metrics">
-        <h3>🎯 Performance Metrics</h3>
-        <div className="metrics-grid">
-          <div className="metric-card">
-            <div className="metric-icon">📈</div>
-            <div className="metric-info">
-              <h4>Average Commission per Job</h4>
-              <p className="metric-value">₹{(distribution.totalAdminCommission / (stats?.totalJobs || 1)).toLocaleString()}</p>
-              <small>Per completed job</small>
-            </div>
+      {/* Quick Insights Bottom Strip (inspired by reference image) */}
+      <motion.div
+        className="quick-insights-glass"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.25 }}
+      >
+        <div className="quick-insights-left">
+          <div className="qi-header">
+            <span className="qi-bulb">💡</span>
+            <h3>Quick Analytics Insights</h3>
           </div>
-          <div className="metric-card">
-            <div className="metric-icon">💰</div>
-            <div className="metric-info">
-              <h4>Total Platform Revenue</h4>
-              <p className="metric-value">₹{distribution.totalAdminCommission.toLocaleString()}</p>
-              <small>From all completed jobs</small>
-            </div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-icon">🎯</div>
-            <div className="metric-info">
-              <h4>Commission Rate</h4>
-              <p className="metric-value">8%</p>
-              <small>Platform fee + 2% points</small>
-            </div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-icon">⭐</div>
-            <div className="metric-info">
-              <h4>Total Points Distributed</h4>
-              <p className="metric-value">{Math.floor(distribution.totalUserPoints + distribution.totalCleanerPoints)} pts</p>
-              <small>To users and cleaners</small>
-            </div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-icon">📊</div>
-            <div className="metric-info">
-              <h4>Daily Transaction Avg</h4>
-              <p className="metric-value">₹{(dailyData.totals.reduce((a, b) => a + b, 0) / 7).toLocaleString()}</p>
-              <small>Last 7 days</small>
-            </div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-icon">📅</div>
-            <div className="metric-info">
-              <h4>Peak Transaction Day</h4>
-              <p className="metric-value">{dailyData.labels[dailyData.totals.indexOf(Math.max(...dailyData.totals))]}</p>
-              <small>Highest volume day</small>
-            </div>
+          <ul className="qi-list">
+            <li>
+              <CheckCircle2 size={16} className="qi-check" />
+              <span>
+                Total Verified Cleanups: <strong><AnimatedNumber value={stats?.totalJobs || 0} /></strong> |
+                Total Volume: <strong>₹<AnimatedNumber value={distribution.totalPayments} /></strong>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={16} className="qi-check" />
+              <span>
+                Top Waste Category:{' '}
+                <strong style={{ textTransform: 'capitalize' }}>
+                  {topWasteEntry && topWasteEntry[1] > 0
+                    ? `${topWasteEntry[0]} (${topWasteEntry[1]} reports)`
+                    : 'No reports yet'}
+                </strong>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={16} className="qi-check" />
+              <span>
+                Total Eco Points Distributed:{' '}
+                <strong>
+                  <AnimatedNumber
+                    value={Math.floor(distribution.totalUserPoints + distribution.totalCleanerPoints)}
+                  />{' '}
+                  pts
+                </strong>{' '}
+                (1 pt = ₹1 redeemable)
+              </span>
+            </li>
+          </ul>
+        </div>
+        <div className="quick-insights-spark" aria-hidden="true">
+          <div className="spark-bars">
+            <span style={{ height: '32%' }} />
+            <span style={{ height: '48%' }} />
+            <span style={{ height: '42%' }} />
+            <span style={{ height: '68%' }} />
+            <span style={{ height: '78%' }} />
+            <span style={{ height: '94%' }} />
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

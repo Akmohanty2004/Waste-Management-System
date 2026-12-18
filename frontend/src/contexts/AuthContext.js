@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 const AuthContext = createContext();
@@ -6,8 +6,12 @@ const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
+  const hasStoredSession = Boolean(
+    localStorage.getItem('token') && localStorage.getItem('user')
+  );
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(hasStoredSession);
+  const [justLoggedOut, setJustLoggedOut] = useState(false);
   const [error, setError] = useState(null);
 
   // ============================================
@@ -15,7 +19,10 @@ export const AuthProvider = ({ children }) => {
   // ============================================
   
   // Set axios default config
-  axios.defaults.baseURL = 'https://waste-management-system-backend-9bl7.onrender.com/api';
+  const apiBaseUrl =
+    process.env.REACT_APP_API_URL ||
+    (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
+  axios.defaults.baseURL = apiBaseUrl;
   axios.defaults.timeout = 30000; // 30 seconds timeout
   axios.defaults.withCredentials = true; // Send cookies with requests
   axios.defaults.headers.common['Content-Type'] = 'application/json';
@@ -126,7 +133,7 @@ export const AuthProvider = ({ children }) => {
   // VALIDATION FUNCTIONS
   // ============================================
   const validateEmail = (email) => {
-    const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
+    const emailRegex = /^[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}$/;
     return emailRegex.test(email);
   };
 
@@ -176,6 +183,7 @@ export const AuthProvider = ({ children }) => {
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         
         setUser(userData);
+        setJustLoggedOut(false);
         setError(null);
         
         console.log('Login successful for:', userData.email);
@@ -239,6 +247,7 @@ export const AuthProvider = ({ children }) => {
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         
         setUser(userData);
+        setJustLoggedOut(false);
         setError(null);
         
         console.log('Registration successful for:', userData.email);
@@ -258,19 +267,18 @@ export const AuthProvider = ({ children }) => {
   // LOGOUT FUNCTION
   // ============================================
   const logout = async () => {
+    // Clear auth state immediately so protected UI and Navbar unmount right away
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    delete axios.defaults.headers.common['Authorization'];
+    setJustLoggedOut(true);
+    setUser(null);
+    setError(null);
+
     try {
-      // Optional: Call logout endpoint to invalidate token on server
       await axios.post('/auth/logout');
     } catch (error) {
       console.error('Logout error:', error);
-    } finally {
-      // Clear local storage and state regardless of server response
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      delete axios.defaults.headers.common['Authorization'];
-      setUser(null);
-      setError(null);
-      console.log('Logged out successfully');
     }
   };
 
@@ -345,6 +353,10 @@ export const AuthProvider = ({ children }) => {
     setError(null);
   };
 
+  const clearJustLoggedOut = useCallback(() => {
+    setJustLoggedOut(false);
+  }, []);
+
   // ============================================
   // CONTEXT VALUE
   // ============================================
@@ -358,6 +370,8 @@ export const AuthProvider = ({ children }) => {
     changePassword,
     refreshUserData,
     clearError,
+    clearJustLoggedOut,
+    justLoggedOut,
     error,
     loading,
     isAuthenticated: !!user,
@@ -370,7 +384,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 };

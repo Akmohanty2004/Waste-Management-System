@@ -1,80 +1,102 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Star, ArrowRightLeft } from 'lucide-react';
+import { useRedeemPointsMutation } from '../hooks/useWasteQueries';
+import { AnimatedNumber } from './MotionPrimitives';
 import './PointsRedeem.css';
 
 const PointsRedeem = ({ user, onRedeem }) => {
   const [pointsToRedeem, setPointsToRedeem] = useState('');
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('');
-  const [loading, setLoading] = useState(false);
+  const redeemMutation = useRedeemPointsMutation();
 
   const handleRedeem = async () => {
-    if (!pointsToRedeem || pointsToRedeem <= 0) {
+    const numPoints = Number(pointsToRedeem);
+    if (!pointsToRedeem || numPoints <= 0) {
       setMessage('Please enter a valid number of points');
       setMessageType('error');
       return;
     }
 
-    if (pointsToRedeem > user.points) {
-      setMessage(`You only have ${user.points} points available`);
+    if (numPoints > (user?.points || 0)) {
+      setMessage(`You only have ${user?.points || 0} points available`);
       setMessageType('error');
       return;
     }
 
-    setLoading(true);
     try {
-      const response = await axios.post('/waste/redeem-points', {
-        points: Number(pointsToRedeem)
-      });
-
-      if (response.data.success) {
-        setMessage(response.data.message);
+      const data = await redeemMutation.mutateAsync(numPoints);
+      if (data.success) {
+        setMessage(data.message);
         setMessageType('success');
         setPointsToRedeem('');
         if (onRedeem) {
-          onRedeem(response.data.walletBalance, response.data.points);
+          onRedeem(data.walletBalance, data.points);
         }
         setTimeout(() => setMessage(''), 3000);
       }
     } catch (error) {
       setMessage(error.response?.data?.message || 'Failed to redeem points');
       setMessageType('error');
-    } finally {
-      setLoading(false);
     }
   };
 
   return (
-    <div className="points-redeem-card">
+    <motion.div
+      className="points-redeem-card"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      whileHover={{ y: -3 }}
+    >
       <div className="points-info">
-        <div className="points-icon">⭐</div>
+        <div className="points-icon">
+          <Star size={24} fill="currentColor" />
+        </div>
         <div className="points-details">
-          <h4>Your Points</h4>
-          <p className="points-amount">{user?.points || 0} points</p>
-          <p className="points-value">1 point = ₹1</p>
+          <h4>Eco Reward Points</h4>
+          <p className="points-amount">
+            <AnimatedNumber value={user?.points || 0} /> points
+          </p>
+          <p className="points-value">1 point = ₹1 instant wallet conversion</p>
         </div>
       </div>
-      
+
       <div className="redeem-section">
         <input
           type="number"
           placeholder="Enter points to redeem"
           value={pointsToRedeem}
           onChange={(e) => setPointsToRedeem(e.target.value)}
-          min="10"
-          step="10"
+          min="1"
+          step="1"
         />
-        <button onClick={handleRedeem} disabled={loading}>
-          {loading ? 'Processing...' : 'Redeem to Wallet'}
-        </button>
+        <motion.button
+          type="button"
+          onClick={handleRedeem}
+          disabled={redeemMutation.isPending}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.97 }}
+        >
+          <ArrowRightLeft size={16} />
+          <span>{redeemMutation.isPending ? 'Processing...' : 'Redeem to Wallet'}</span>
+        </motion.button>
       </div>
-      
-      {message && (
-        <div className={`redeem-message ${messageType}`}>
-          {message}
-        </div>
-      )}
-    </div>
+
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            className={`redeem-message ${messageType}`}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            {message}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 };
 

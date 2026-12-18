@@ -1,20 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Doughnut, Bar } from 'react-chartjs-2';
+import {
+  Wallet,
+  CheckCircle2,
+  Star,
+  Briefcase,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import {
+  useWasteStats,
+  useWasteReports,
+  useActiveJobs,
+  useWaitingVerification,
+  useRejectedJobs,
+  useCompletedJobs,
+  useAcceptJobMutation,
+  useCancelCleanerJobMutation,
+  useUploadAfterPhotoMutation,
+} from '../hooks/useWasteQueries';
 import PointsRedeem from '../components/PointsRedeem';
+import CleanupFunnel from '../components/CleanupFunnel';
+import DataTable from '../components/DataTable';
+import { AnimatedPage, MotionCard, AnimatedNumber } from '../components/MotionPrimitives';
+import { DashboardSkeleton } from '../components/Skeletons';
 import './Dashboard.css';
 
 const CleanerDashboard = () => {
-  const { user, setUser } = useAuth();
-  const navigate = useNavigate();
-  const [stats, setStats] = useState(null);
-  const [availableJobs, setAvailableJobs] = useState([]);
-  const [activeJobs, setActiveJobs] = useState([]);
-  const [waitingVerification, setWaitingVerification] = useState([]);
-  const [rejectedJobs, setRejectedJobs] = useState([]);
-  const [completedJobs, setCompletedJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { user, setUser, refreshUserData } = useAuth();
   const [selectedJob, setSelectedJob] = useState(null);
   const [afterImage, setAfterImage] = useState(null);
   const [afterImagePreview, setAfterImagePreview] = useState('');
@@ -22,140 +37,58 @@ const CleanerDashboard = () => {
   const [messageType, setMessageType] = useState('');
   const [activeTab, setActiveTab] = useState('available');
   const [walletBalance, setWalletBalance] = useState(user?.walletBalance || 0);
-  const [showRatingModal, setShowRatingModal] = useState(false);
-  const [selectedCompletedJob, setSelectedCompletedJob] = useState(null);
-  const [rating, setRating] = useState(0);
-  const [ratingComment, setRatingComment] = useState('');
-  const [hoverRating, setHoverRating] = useState(0);
   const [userPoints, setUserPoints] = useState(user?.points || 0);
 
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 30000);
-    return () => clearInterval(interval);
-  }, []);
+  const isCleaner = user?.role === 'cleaner';
+  const { data: stats, isLoading: statsLoading, isFetching, refetch: refetchStats } = useWasteStats(isCleaner);
+  const { data: reportsData = [], isLoading: reportsLoading } = useWasteReports(isCleaner);
+  const { data: activeJobs = [] } = useActiveJobs(isCleaner);
+  const { data: waitingVerification = [] } = useWaitingVerification(isCleaner);
+  const { data: rejectedJobs = [] } = useRejectedJobs(isCleaner);
+  const { data: completedJobs = [] } = useCompletedJobs(isCleaner);
+
+  const availableJobs = useMemo(
+    () => reportsData.filter((job) => job.status === 'pending' && job.verificationStatus !== 'rejected'),
+    [reportsData]
+  );
+
+  const acceptMutation = useAcceptJobMutation();
+  const cancelJobMutation = useCancelCleanerJobMutation();
+  const uploadAfterMutation = useUploadAfterPhotoMutation();
 
   useEffect(() => {
-    if (user) {
+    if (stats?.userStats?.walletBalance !== undefined) {
+      setWalletBalance(stats.userStats.walletBalance);
+    } else if (user) {
       setWalletBalance(user.walletBalance || 0);
+    }
+    if (stats?.userStats?.points !== undefined) {
+      setUserPoints(stats.userStats.points);
+    } else if (user) {
       setUserPoints(user.points || 0);
     }
-  }, [user]);
+  }, [user, stats]);
 
-  const getCleanerAmount = (paymentAmount) => {
-    // 1% points for cleaner, 1% points for user, 8% admin commission, 90% cleaner cash
-    const cleanerCash = (paymentAmount * 90) / 100;
-    return cleanerCash;
-  };
-
-  const getCleanerPoints = (paymentAmount) => {
-    // 1% of payment as points for cleaner
-    return Math.floor((paymentAmount * 1) / 100);
-  };
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      console.log('=== FETCHING CLEANER DASHBOARD DATA ===');
-      
-      const [statsRes, reportsRes, activeRes, waitingRes, rejectedRes, completedRes] = await Promise.all([
-        axios.get('/waste/stats'),
-        axios.get('/waste/reports'),
-        axios.get('/waste/jobs/my-active'),
-        axios.get('/waste/jobs/waiting-verification'),
-        axios.get('/waste/jobs/rejected'),
-        axios.get('/waste/jobs/completed')
-      ]);
-
-      if (statsRes.data.success) {
-        setStats(statsRes.data.data);
-        if (statsRes.data.data.userStats?.walletBalance !== undefined) {
-          setWalletBalance(statsRes.data.data.userStats.walletBalance);
-        }
-        if (statsRes.data.data.userStats?.points !== undefined) {
-          setUserPoints(statsRes.data.data.userStats.points);
-        }
-        console.log('Stats loaded:', statsRes.data.data);
-        console.log('Cleaner points from stats:', statsRes.data.data.userStats?.points);
-      }
-      
-      if (reportsRes.data.success) {
-        const available = reportsRes.data.data.filter(job => 
-          job.status === 'pending' && job.verificationStatus !== 'rejected'
-        );
-        setAvailableJobs(available);
-        console.log('Available jobs:', available.length);
-      }
-      
-      if (activeRes.data.success) {
-        setActiveJobs(activeRes.data.data);
-        console.log('Active jobs:', activeRes.data.data.length);
-      }
-      
-      if (waitingRes.data.success) {
-        setWaitingVerification(waitingRes.data.data);
-        console.log('Waiting verification:', waitingRes.data.data.length);
-      }
-      
-      if (rejectedRes.data.success) {
-        setRejectedJobs(rejectedRes.data.data);
-        console.log('Rejected jobs:', rejectedRes.data.data.length);
-      }
-      
-      if (completedRes.data.success) {
-        setCompletedJobs(completedRes.data.data);
-        console.log('Completed jobs:', completedRes.data.data.length);
-      }
-      
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      setMessage('Failed to load dashboard data');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+  const showBanner = (text, type = 'success') => {
+    setMessage(text);
+    setMessageType(type);
+    if (type === 'success') {
+      setTimeout(() => setMessage(''), 3500);
     }
   };
 
-  const refreshUserData = async () => {
-    try {
-      console.log('Refreshing user data...');
-      const response = await axios.get('/auth/me');
-      if (response.data.success) {
-        const updatedUser = { ...user, ...response.data.data };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        if (setUser) setUser(updatedUser);
-        setWalletBalance(updatedUser.walletBalance);
-        setUserPoints(updatedUser.points || 0);
-        console.log('User data refreshed. New balance:', updatedUser.walletBalance);
-        console.log('User points:', updatedUser.points);
-      }
-    } catch (error) {
-      console.error('Error refreshing user data:', error);
-    }
-  };
+  const getCleanerAmount = (paymentAmount) => (paymentAmount * 90) / 100;
+  const getCleanerPoints = (paymentAmount) => Math.floor((paymentAmount * 1) / 100);
 
   const handleAcceptJob = async (jobId) => {
-    setLoading(true);
     try {
-      console.log('Accepting job:', jobId);
-      const response = await axios.post(`/waste/report/${jobId}/accept`);
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
-        await fetchData();
+      const data = await acceptMutation.mutateAsync(jobId);
+      if (data.success) {
+        showBanner(data.message, 'success');
         await refreshUserData();
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to accept job');
-        setMessageType('error');
       }
     } catch (error) {
-      console.error('Accept job error:', error);
-      setMessage(error.response?.data?.message || 'Failed to accept job');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Failed to accept job', 'error');
     }
   };
 
@@ -163,97 +96,34 @@ const CleanerDashboard = () => {
     if (!window.confirm('Are you sure you want to cancel this job? It will become available for other cleaners.')) {
       return;
     }
-
-    setLoading(true);
     try {
-      const response = await axios.delete(`/waste/report/${jobId}/delete-cleaner-job`);
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
-        await fetchData();
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to cancel job');
-        setMessageType('error');
+      const data = await cancelJobMutation.mutateAsync(jobId);
+      if (data.success) {
+        showBanner(data.message, 'success');
       }
     } catch (error) {
-      console.error('Cancel job error:', error);
-      setMessage(error.response?.data?.message || 'Failed to cancel job');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Failed to cancel job', 'error');
     }
   };
 
   const handleUploadAfterPhoto = async (jobId) => {
-    if (!afterImage) {
-      setMessage('Please upload an after-cleaning photo');
-      setMessageType('error');
+    if (!afterImage || !afterImagePreview) {
+      showBanner('Please upload an after-cleaning photo', 'error');
       return;
     }
-
-    setLoading(true);
     try {
-      console.log('Uploading after photo for job:', jobId);
-      const response = await axios.post(`/waste/report/${jobId}/upload-after`, {
-        afterImage: afterImagePreview
+      const data = await uploadAfterMutation.mutateAsync({
+        jobId,
+        afterImage: afterImagePreview,
       });
-      
-      if (response.data.success) {
-        setMessage(response.data.message);
-        setMessageType('success');
+      if (data.success) {
+        showBanner(data.message, 'success');
         setSelectedJob(null);
         setAfterImage(null);
         setAfterImagePreview('');
-        await fetchData();
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to upload photo');
-        setMessageType('error');
       }
     } catch (error) {
-      console.error('Upload photo error:', error);
-      setMessage(error.response?.data?.message || 'Failed to upload photo');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSubmitRating = async () => {
-    if (rating === 0) {
-      setMessage('Please select a rating');
-      setMessageType('error');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await axios.post(`/waste/report/${selectedCompletedJob._id}/rate`, {
-        rating,
-        comment: ratingComment
-      });
-      
-      if (response.data.success) {
-        setMessage('Thank you for your rating!');
-        setMessageType('success');
-        setShowRatingModal(false);
-        setRating(0);
-        setRatingComment('');
-        await fetchData();
-        await refreshUserData();
-        setTimeout(() => setMessage(''), 3000);
-      } else {
-        setMessage(response.data.message || 'Failed to submit rating');
-        setMessageType('error');
-      }
-    } catch (error) {
-      console.error('Rating error:', error);
-      setMessage(error.response?.data?.message || 'Failed to submit rating');
-      setMessageType('error');
-    } finally {
-      setLoading(false);
+      showBanner(error.response?.data?.message || 'Failed to upload photo', 'error');
     }
   };
 
@@ -261,8 +131,7 @@ const CleanerDashboard = () => {
     const file = e.target.files[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        setMessage('Image size should be less than 5MB');
-        setMessageType('error');
+        showBanner('Image size should be less than 5MB', 'error');
         return;
       }
       setAfterImage(file);
@@ -274,152 +143,351 @@ const CleanerDashboard = () => {
     }
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      maximumFractionDigits: 0,
     }).format(amount || 0);
-  };
 
-  const renderStars = (ratingValue, interactive = false, onClick = null, onHover = null) => {
-    const stars = [];
-    for (let i = 1; i <= 5; i++) {
-      stars.push(
-        <span
-          key={i}
-          className={`star ${i <= (interactive ? hoverRating || ratingValue : ratingValue) ? 'filled' : ''}`}
-          onClick={interactive ? () => onClick(i) : null}
-          onMouseEnter={interactive ? () => onHover(i) : null}
-          onMouseLeave={interactive ? () => onHover(0) : null}
-          style={{ cursor: interactive ? 'pointer' : 'default', fontSize: '1.2rem' }}
-        >
-          ★
-        </span>
-      );
-    }
-    return stars;
-  };
+  const renderStars = (ratingValue) =>
+    [1, 2, 3, 4, 5].map((i) => (
+      <span key={i} className={`star ${i <= ratingValue ? 'filled' : ''}`}>
+        ★
+      </span>
+    ));
 
-  // Handle points redemption
-  const handlePointsRedeem = (newBalance, newPoints) => {
+  const handlePointsRedeem = async (newBalance, newPoints) => {
     const updatedUser = { ...user, walletBalance: newBalance, points: newPoints };
     localStorage.setItem('user', JSON.stringify(updatedUser));
     if (setUser) setUser(updatedUser);
     setWalletBalance(newBalance);
     setUserPoints(newPoints);
-    fetchData();
+    await refreshUserData();
   };
 
-  if (loading) return <div className="loading">Loading dashboard...</div>;
+  const funnelStages = useMemo(
+    () => [
+      { key: 'reported', label: 'Available Market', count: availableJobs.length, sublabel: 'Ready to accept', tone: 'blue' },
+      { key: 'accepted', label: 'Active Queue', count: activeJobs.length, sublabel: 'In cleaning', tone: 'amber' },
+      { key: 'verification', label: 'Pending Review', count: waitingVerification.length, sublabel: 'After photo sent', tone: 'violet' },
+      { key: 'completed', label: 'Completed', count: completedJobs.length, sublabel: '90% paid out', tone: 'emerald' },
+      { key: 'settled', label: 'Avg Rating', count: Number((stats?.userStats?.rating || 0).toFixed(1)), sublabel: 'Star score', tone: 'teal' },
+    ],
+    [availableJobs.length, activeJobs.length, waitingVerification.length, completedJobs.length, stats]
+  );
+
+  const jobMixData = useMemo(
+    () => ({
+      labels: ['Available', 'Active', 'Awaiting Verify', 'Completed', 'Rejected'],
+      datasets: [
+        {
+          data: [
+            availableJobs.length,
+            activeJobs.length,
+            waitingVerification.length,
+            completedJobs.length,
+            rejectedJobs.length,
+          ],
+          backgroundColor: ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981', '#ef4444'],
+          borderColor: '#ffffff',
+          borderWidth: 3,
+        },
+      ],
+    }),
+    [availableJobs.length, activeJobs.length, waitingVerification.length, completedJobs.length, rejectedJobs.length]
+  );
+
+  const payoutComparisonData = useMemo(() => {
+    const potential = availableJobs.reduce((sum, j) => sum + getCleanerAmount(j.paymentAmount || 0), 0);
+    const activeEscrow = activeJobs.reduce((sum, j) => sum + getCleanerAmount(j.paymentAmount || 0), 0);
+    const waitingEscrow = waitingVerification.reduce(
+      (sum, j) => sum + getCleanerAmount(j.paymentAmount || 0),
+      0
+    );
+    const earned = stats?.userStats?.totalEarned || 0;
+    return {
+      labels: ['Available Pool', 'Active Jobs', 'Pending Approval', 'Earned Total'],
+      datasets: [
+        {
+          label: 'Net Cleaner Payout (₹)',
+          data: [potential, activeEscrow, waitingEscrow, earned],
+          backgroundColor: ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981'],
+          borderRadius: 10,
+        },
+      ],
+    };
+  }, [availableJobs, activeJobs, waitingVerification, stats]);
+
+  const completedColumns = useMemo(
+    () => [
+      {
+        accessorKey: 'wasteType',
+        header: 'Type',
+        cell: (i) => <strong style={{ textTransform: 'capitalize' }}>{i.getValue()}</strong>,
+      },
+      {
+        accessorKey: 'description',
+        header: 'Description',
+        cell: (i) => (i.getValue() || '').slice(0, 44),
+      },
+      {
+        id: 'earned',
+        accessorFn: (row) => getCleanerAmount(row.paymentAmount || 0),
+        header: 'You Earned (90%)',
+        cell: (i) => <strong style={{ color: '#059669' }}>{formatCurrency(i.getValue())}</strong>,
+      },
+      {
+        id: 'pts',
+        accessorFn: (row) => getCleanerPoints(row.paymentAmount || 0),
+        header: 'Points',
+        cell: (i) => `⭐ +${i.getValue()}`,
+      },
+      {
+        accessorKey: 'rating',
+        header: 'Rating',
+        cell: (i) => (i.getValue() > 0 ? `${i.getValue()} ⭐` : 'Pending'),
+      },
+    ],
+    []
+  );
+
+  const isBusy =
+    acceptMutation.isPending || cancelJobMutation.isPending || uploadAfterMutation.isPending;
+
+  if (statsLoading || reportsLoading) {
+    return <DashboardSkeleton />;
+  }
 
   return (
-    <div className="dashboard-container cleaner-dashboard">
-      {/* Header */}
-      <div className="dashboard-header">
-        <div className="header-content">
-          <h1>Welcome back, {user?.name}! 🧹</h1>
-          <p>Find cleaning jobs and earn money while keeping your city clean</p>
-        </div>
-        <div className="header-stats">
-          <div className="stat-badge">
-            <span className="stat-label">Total Earned</span>
-            <span className="stat-number">{formatCurrency(stats?.userStats?.totalEarned || 0)}</span>
+    <AnimatedPage className="dashboard-container cleaner-dashboard">
+      {/* Hero Banner */}
+      <motion.div
+        className="glass-hero-banner ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div
+          className="hero-bg-art"
+          style={{ backgroundImage: 'url(/images/dashboard-header-skyline.jpg)' }}
+          aria-hidden="true"
+        />
+        <div className="hero-left">
+          <div className="hero-emblem emerald">
+            <Sparkles size={24} />
           </div>
-          <div className="stat-badge">
-            <span className="stat-label">Jobs Done</span>
-            <span className="stat-number">{stats?.userStats?.completedJobs || 0}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Rating</span>
-            <span className="stat-number">{stats?.userStats?.rating?.toFixed(1) || 0}⭐</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Points</span>
-            <span className="stat-number">⭐ {userPoints || 0}</span>
-          </div>
-          <div className="stat-badge">
-            <span className="stat-label">Rejected</span>
-            <span className="stat-number">{stats?.userStats?.totalRejected || 0}</span>
+          <div className="hero-title-wrap">
+            <h1>Welcome back, {user?.name}!</h1>
+            <p>Claim cleanup jobs, upload verified photo proof, and earn 90% cash payouts</p>
           </div>
         </div>
+        <div className="hero-right">
+          <button type="button" onClick={() => setActiveTab('available')} className="hero-action-pill primary">
+            🔍 Find Jobs ({availableJobs.length})
+          </button>
+          <button type="button" onClick={() => refetchStats()} className="hero-action-pill">
+            <RefreshCw size={15} className={isFetching ? 'spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </motion.div>
+
+      {/* 4 KPI Cards */}
+      <div className="kpi-grid-4">
+        <MotionCard className="kpi-glass-card tone-emerald ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.04}>
+          <div className="kpi-icon-orb">
+            <Wallet size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Wallet Balance</span>
+            <p className="kpi-value">
+              ₹<AnimatedNumber value={walletBalance} />
+            </p>
+            <span className="kpi-sub">Total earned: {formatCurrency(stats?.userStats?.totalEarned || 0)}</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-blue ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.08} onClick={() => setActiveTab('available')}>
+          <div className="kpi-icon-orb">
+            <Briefcase size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Available Jobs</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={availableJobs.length} />
+            </p>
+            <span className="kpi-sub">{activeJobs.length} active in queue</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-violet ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.12} onClick={() => setActiveTab('completed')}>
+          <div className="kpi-icon-orb">
+            <CheckCircle2 size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Jobs Completed</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={stats?.userStats?.completedJobs || 0} />
+            </p>
+            <span className="kpi-sub">Rating: {stats?.userStats?.rating?.toFixed(1) || 0} ⭐</span>
+          </div>
+        </MotionCard>
+
+        <MotionCard className="kpi-glass-card tone-amber ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.16}>
+          <div className="kpi-icon-orb">
+            <Star size={22} />
+          </div>
+          <div className="kpi-body">
+            <span className="kpi-label">Eco Points</span>
+            <p className="kpi-value">
+              <AnimatedNumber value={userPoints || 0} />
+            </p>
+            <span className="kpi-sub">Redeem 1 pt = ₹1 wallet cash</span>
+          </div>
+        </MotionCard>
       </div>
 
-      {/* Wallet Section */}
-      <div className="wallet-section">
-        <div className="wallet-card">
-          <div className="wallet-icon">💰</div>
-          <div className="wallet-info">
-            <h3>Your Wallet Balance</h3>
-            <p className="wallet-amount">{formatCurrency(walletBalance)}</p>
-            <p className="wallet-sub">Total earned: {formatCurrency(stats?.userStats?.totalEarned || 0)}</p>
-            {stats?.userStats?.totalRejected > 0 && (
-              <p className="wallet-warning">⚠️ {stats.userStats.totalRejected} job(s) were rejected</p>
-            )}
+      {/* Wallet + Points Redeem Split */}
+      <div className="wallet-points-grid">
+        <motion.div
+          className="wallet-glass-card"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <div className="wallet-top-row">
+            <div className="wallet-title-group">
+              <div className="wallet-orb">
+                <Wallet size={24} />
+              </div>
+              <div>
+                <span className="wallet-label">Cleaner Wallet</span>
+                <p className="wallet-amount">{formatCurrency(walletBalance)}</p>
+                <p className="wallet-sub">
+                  Total earned: {formatCurrency(stats?.userStats?.totalEarned || 0)}
+                </p>
+                {stats?.userStats?.totalRejected > 0 && (
+                  <p className="wallet-warning">
+                    ⚠️ {stats.userStats.totalRejected} job(s) were rejected
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
+        </motion.div>
+
+        <PointsRedeem user={{ ...user, points: userPoints }} onRedeem={handlePointsRedeem} />
       </div>
 
-      {/* Points Redemption Section */}
-      <PointsRedeem 
-        user={{ ...user, points: userPoints }} 
-        onRedeem={handlePointsRedeem}
+      {/* Pipeline Funnel & Analytical Graphs */}
+      <CleanupFunnel
+        title="Cleaner Workflow Funnel"
+        subtitle="Track opportunities from open reports through verified payouts"
+        stages={funnelStages}
       />
 
-      {message && (
-        <div className={`message-banner ${messageType}`}>
-          {message}
-        </div>
-      )}
+      <div className="dual-analytics-grid">
+        <motion.div className="glass-subcard" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="subcard-head">
+            <div>
+              <h3>Job Pipeline Breakdown</h3>
+              <p>Distribution across available, active, waiting, and completed jobs</p>
+            </div>
+          </div>
+          <div style={{ height: 220 }}>
+            <Doughnut
+              data={jobMixData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+              }}
+            />
+          </div>
+        </motion.div>
 
-      {/* Stats Cards */}
-      <div className="stats-cards">
-        <div className="stat-card" onClick={() => setActiveTab('available')}>
-          <div className="stat-icon">💰</div>
-          <div className="stat-info">
-            <h3>Available Jobs</h3>
-            <p className="stat-value">{availableJobs.length}</p>
+        <motion.div
+          className="glass-subcard"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+        >
+          <div className="subcard-head">
+            <div>
+              <h3>Earnings &amp; Pipeline Opportunity (₹)</h3>
+              <p>Net 90% cleaner share across stages</p>
+            </div>
           </div>
-        </div>
-        <div className="stat-card" onClick={() => setActiveTab('active')}>
-          <div className="stat-icon">🔄</div>
-          <div className="stat-info">
-            <h3>Active Jobs</h3>
-            <p className="stat-value">{activeJobs.length}</p>
+          <div style={{ height: 220 }}>
+            <Bar
+              data={payoutComparisonData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } },
+              }}
+            />
           </div>
-        </div>
-        <div className="stat-card" onClick={() => setActiveTab('waiting')}>
-          <div className="stat-icon">⏳</div>
-          <div className="stat-info">
-            <h3>Pending Verification</h3>
-            <p className="stat-value">{waitingVerification.length}</p>
-          </div>
-        </div>
-        <div className="stat-card" onClick={() => setActiveTab('completed')}>
-          <div className="stat-icon">✅</div>
-          <div className="stat-info">
-            <h3>Completed Jobs</h3>
-            <p className="stat-value">{completedJobs.length}</p>
-          </div>
-        </div>
+        </motion.div>
       </div>
+
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            className={`message-banner ${messageType}`}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            {message}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Tabs */}
       <div className="dashboard-tabs">
-        <button className={activeTab === 'available' ? 'tab-active' : 'tab'} onClick={() => setActiveTab('available')}>
+        <button
+          type="button"
+          className={activeTab === 'available' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('available')}
+        >
           💰 Available ({availableJobs.length})
         </button>
-        <button className={activeTab === 'active' ? 'tab-active' : 'tab'} onClick={() => setActiveTab('active')}>
+        <button
+          type="button"
+          className={activeTab === 'active' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('active')}
+        >
           🔄 Active ({activeJobs.length})
         </button>
-        <button className={activeTab === 'waiting' ? 'tab-active' : 'tab'} onClick={() => setActiveTab('waiting')}>
+        <button
+          type="button"
+          className={activeTab === 'waiting' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('waiting')}
+        >
           ⏳ Pending Verification ({waitingVerification.length})
         </button>
-        <button className={activeTab === 'completed' ? 'tab-active' : 'tab'} onClick={() => setActiveTab('completed')}>
+        <button
+          type="button"
+          className={activeTab === 'completed' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('completed')}
+        >
           ✅ Completed ({completedJobs.length})
         </button>
-        <button className={activeTab === 'rejected' ? 'tab-active' : 'tab'} onClick={() => setActiveTab('rejected')}>
+        <button
+          type="button"
+          className={activeTab === 'history' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('history')}
+        >
+          📑 Earnings Matrix
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'rejected' ? 'tab-active' : 'tab'}
+          onClick={() => setActiveTab('rejected')}
+        >
           ❌ Rejected ({rejectedJobs.length})
         </button>
       </div>
@@ -435,23 +503,26 @@ const CleanerDashboard = () => {
             </div>
           ) : (
             <div className="jobs-grid">
-              {availableJobs.map(job => (
-                <div key={job._id} className="job-card">
+              {availableJobs.map((job) => (
+                <MotionCard key={job._id} className="job-card">
                   <img src={job.imageUrl} alt="Waste" className="job-image" />
-                  <div className="job-content">
-                    <div className="reward">{formatCurrency(getCleanerAmount(job.paymentAmount))}</div>
-                    <p className="job-description">{job.description.substring(0, 100)}</p>
-                    <div className="job-location">📍 {job.location?.address}</div>
-                    <div className="job-meta">
-                      <span>🗑️ {job.wasteType}</span>
-                      <span className={`severity-${job.severity}`}>⚠️ {job.severity}</span>
-                      <span>⭐ +{getCleanerPoints(job.paymentAmount)} points</span>
-                    </div>
-                    <button onClick={() => handleAcceptJob(job._id)} className="btn-accept" disabled={loading}>
-                      Accept Job
-                    </button>
+                  <div className="reward">{formatCurrency(getCleanerAmount(job.paymentAmount))}</div>
+                  <p className="job-description">{job.description.substring(0, 100)}</p>
+                  <div className="job-location">📍 {job.location?.address}</div>
+                  <div className="job-meta">
+                    <span>🗑️ {job.wasteType}</span>
+                    <span>⚠️ {job.severity}</span>
+                    <span>⭐ +{getCleanerPoints(job.paymentAmount)} points</span>
                   </div>
-                </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAcceptJob(job._id)}
+                    className="btn-accept"
+                    disabled={isBusy}
+                  >
+                    Accept Job
+                  </button>
+                </MotionCard>
               ))}
             </div>
           )}
@@ -469,40 +540,59 @@ const CleanerDashboard = () => {
             </div>
           ) : (
             <div className="jobs-grid">
-              {activeJobs.map(job => (
-                <div key={job._id} className="job-card active">
+              {activeJobs.map((job) => (
+                <MotionCard key={job._id} className="job-card active">
                   <img src={job.imageUrl} alt="Waste" className="job-image" />
-                  <div className="job-content">
-                    <div className="reward">{formatCurrency(getCleanerAmount(job.paymentAmount))}</div>
-                    <p className="job-description">{job.description.substring(0, 100)}</p>
-                    <div className="job-location">📍 {job.location?.address}</div>
-                    <div className="job-meta">
-                      <span>Status: {job.status === 'accepted' ? 'Ready to clean' : 'In Progress'}</span>
-                      <span>⭐ +{getCleanerPoints(job.paymentAmount)} points</span>
-                    </div>
-                    {selectedJob === job._id ? (
-                      <div className="upload-form">
-                        <input type="file" accept="image/*" onChange={handleImageChange} className="file-input" />
-                        {afterImagePreview && <img src={afterImagePreview} alt="Preview" className="preview-image" />}
-                        <div className="upload-buttons">
-                          <button onClick={() => handleUploadAfterPhoto(job._id)} className="btn-upload" disabled={loading}>
-                            Submit for Verification
-                          </button>
-                          <button onClick={() => setSelectedJob(null)} className="btn-cancel">Cancel</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="active-buttons">
-                        <button onClick={() => setSelectedJob(job._id)} className="btn-upload-photo" disabled={loading}>
-                          📸 Upload After-Cleaning Photo
-                        </button>
-                        <button onClick={() => handleCancelJob(job._id)} className="btn-cancel-job" disabled={loading}>
-                          Cancel Job
-                        </button>
-                      </div>
-                    )}
+                  <div className="reward">{formatCurrency(getCleanerAmount(job.paymentAmount))}</div>
+                  <p className="job-description">{job.description.substring(0, 100)}</p>
+                  <div className="job-location">📍 {job.location?.address}</div>
+                  <div className="job-meta">
+                    <span>Status: {job.status === 'accepted' ? 'Ready to clean' : 'In Progress'}</span>
+                    <span>⭐ +{getCleanerPoints(job.paymentAmount)} points</span>
                   </div>
-                </div>
+                  {selectedJob === job._id ? (
+                    <div className="upload-form">
+                      <input type="file" accept="image/*" onChange={handleImageChange} className="file-input" />
+                      {afterImagePreview && <img src={afterImagePreview} alt="Preview" className="preview-image" />}
+                      <div className="upload-buttons">
+                        <button
+                          type="button"
+                          onClick={() => handleUploadAfterPhoto(job._id)}
+                          className="btn-upload"
+                          disabled={isBusy}
+                        >
+                          Submit for Verification
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedJob(null)}
+                          className="btn-cancel"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="active-buttons">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedJob(job._id)}
+                        className="btn-upload-photo"
+                        disabled={isBusy}
+                      >
+                        📸 Upload After-Cleaning Photo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCancelJob(job._id)}
+                        className="btn-cancel-job"
+                        disabled={isBusy}
+                      >
+                        Cancel Job
+                      </button>
+                    </div>
+                  )}
+                </MotionCard>
               ))}
             </div>
           )}
@@ -520,28 +610,33 @@ const CleanerDashboard = () => {
             </div>
           ) : (
             <div className="waiting-list">
-              {waitingVerification.map(job => (
-                <div key={job._id} className="waiting-card">
+              {waitingVerification.map((job) => (
+                <MotionCard key={job._id} className="waiting-card">
                   <div className="comparison">
-                    <div className="before"><img src={job.imageUrl} alt="Before" /><span>Before</span></div>
-                    <div className="after"><img src={job.afterImage} alt="After" /><span>After</span></div>
+                    <div className="before">
+                      <img src={job.imageUrl} alt="Before" />
+                      <span>Before</span>
+                    </div>
+                    <div className="after">
+                      <img src={job.afterImage} alt="After" />
+                      <span>After</span>
+                    </div>
                   </div>
                   <div className="waiting-info">
                     <p><strong>Location:</strong> {job.location?.address}</p>
                     <p><strong>Description:</strong> {job.description.substring(0, 100)}</p>
                     <p><strong>You Will Earn:</strong> {formatCurrency(getCleanerAmount(job.paymentAmount))}</p>
                     <p><strong>Points:</strong> ⭐ +{getCleanerPoints(job.paymentAmount)} points</p>
-                    <p><strong>Status:</strong> <span className="status-waiting">⏳ Awaiting Reporter Approval</span></p>
-                    <p><small>Submitted: {new Date(job.completedAt).toLocaleString()}</small></p>
+                    <p><strong>Status:</strong> <span className="status-pill waiting_verification">⏳ Awaiting Reporter Approval</span></p>
                   </div>
-                </div>
+                </MotionCard>
               ))}
             </div>
           )}
         </div>
       )}
 
-      {/* Completed Jobs */}
+      {/* Completed */}
       {activeTab === 'completed' && (
         <div className="section">
           {completedJobs.length === 0 ? (
@@ -552,23 +647,20 @@ const CleanerDashboard = () => {
             </div>
           ) : (
             <div className="completed-list">
-              {completedJobs.map(job => (
-                <div key={job._id} className="completed-card">
+              {completedJobs.map((job) => (
+                <MotionCard key={job._id} className="completed-card">
                   <div className="completed-header">
-                    <div className="completed-icon">✅</div>
                     <div className="completed-info">
                       <h4>Job Completed</h4>
                       <p>You Earned: {formatCurrency(getCleanerAmount(job.paymentAmount))}</p>
                       <p>Points Earned: ⭐ +{getCleanerPoints(job.paymentAmount)}</p>
                       <p>Completed: {new Date(job.completedAt || job.verifiedAt || job.createdAt).toLocaleDateString()}</p>
                     </div>
-                    <div className="rating-display">
+                    <div>
                       {job.rating && job.rating > 0 ? (
-                        <div className="rating-stars">{renderStars(job.rating)}</div>
+                        <div>{renderStars(job.rating)}</div>
                       ) : (
-                        <button onClick={() => { setSelectedCompletedJob(job); setShowRatingModal(true); }} className="btn-rate">
-                          Rate This Job
-                        </button>
+                        <span className="not-rated">Pending reporter rating</span>
                       )}
                     </div>
                   </div>
@@ -581,21 +673,27 @@ const CleanerDashboard = () => {
                       </div>
                     )}
                   </div>
-                </div>
+                </MotionCard>
               ))}
             </div>
           )}
         </div>
       )}
 
-      {/* Rejected Jobs */}
+      {/* TanStack Table Matrix */}
+      {activeTab === 'history' && (
+        <DataTable
+          title="Completed Cleanups & Payout Matrix"
+          subtitle="Sortable & searchable record of all your completed cleanups"
+          data={completedJobs}
+          columns={completedColumns}
+          searchPlaceholder="Search completed jobs..."
+        />
+      )}
+
+      {/* Rejected */}
       {activeTab === 'rejected' && (
         <div className="section">
-          <div className="section-header">
-            <h2>❌ Jobs Rejected by Reporters</h2>
-            <p>These jobs were rejected during verification. Below are the reasons provided by reporters.</p>
-          </div>
-          
           {rejectedJobs.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">✓</div>
@@ -605,103 +703,45 @@ const CleanerDashboard = () => {
           ) : (
             <div className="rejected-jobs-list">
               {rejectedJobs.map((job, index) => (
-                <div key={job._id} className="rejected-job-card">
+                <MotionCard key={job._id} className="rejected-job-card">
                   <div className="rejected-job-header">
-                    <div className="rejected-icon">❌</div>
                     <div className="rejected-job-info">
                       <h4>Job #{index + 1} - Rejected by Reporter</h4>
-                      <p className="rejected-reward">💰 You Would Have Earned: {formatCurrency(getCleanerAmount(job.paymentAmount))}</p>
-                      <p className="rejected-points">⭐ You Would Have Earned: {getCleanerPoints(job.paymentAmount)} points</p>
-                      <p className="rejected-date">📅 Rejected on: {new Date(job.rejectedAt || job.createdAt).toLocaleDateString()}</p>
+                      <p>Would Have Earned: {formatCurrency(getCleanerAmount(job.paymentAmount))}</p>
+                      <p>Points: {getCleanerPoints(job.paymentAmount)} points</p>
                     </div>
                   </div>
-                  
                   <div className="rejected-images">
                     <div className="before-image">
                       <img src={job.imageUrl} alt="Before cleaning" />
-                      <span>📸 Before Cleaning</span>
+                      <span>Before Cleaning</span>
                     </div>
                     {job.afterImage && (
                       <div className="after-image">
                         <img src={job.afterImage} alt="After cleaning" />
-                        <span>📸 After Cleaning</span>
+                        <span>After Cleaning</span>
                       </div>
                     )}
                   </div>
-                  
                   <div className="rejected-details">
-                    <p><strong>📍 Location:</strong> {job.location?.address}</p>
-                    <p><strong>📝 Description:</strong> {job.description}</p>
-                    <p><strong>👤 Reported by:</strong> {job.user?.name || 'Unknown'} ({job.user?.email})</p>
-                    <p><strong>🗑️ Waste Type:</strong> {job.wasteType}</p>
-                    <p><strong>⚠️ Severity:</strong> <span className={`severity-${job.severity}`}>{job.severity}</span></p>
+                    <p><strong>Location:</strong> {job.location?.address}</p>
+                    <p><strong>Reported by:</strong> {job.user?.name || 'Unknown'} ({job.user?.email})</p>
                   </div>
-                  
                   <div className="rejection-reason-box">
-                    <div className="rejection-reason-header">
-                      <span className="reason-icon">💬</span>
-                      <strong>Rejection Reason from Reporter:</strong>
-                    </div>
-                    <p className="rejection-reason-text">
-                      "{job.verificationComment || job.rejectionReason || 'No specific reason provided by reporter'}"
-                    </p>
-                    <div className="rejection-note">
-                      <small>⚠️ Please ensure the area is completely clean before submitting for verification.</small>
-                    </div>
+                    <strong>Rejection Reason:</strong> &quot;
+                    {job.verificationComment || job.rejectionReason || 'No specific reason provided'}
+                    &quot;
                   </div>
-                  
-                  <div className="rejected-actions">
-                    <button 
-                      onClick={() => setActiveTab('available')}
-                      className="btn-find-jobs"
-                    >
-                      🔍 Find Other Jobs
-                    </button>
-                  </div>
-                </div>
+                  <button type="button" onClick={() => setActiveTab('available')} className="btn-find-jobs">
+                    🔍 Find Other Jobs
+                  </button>
+                </MotionCard>
               ))}
             </div>
           )}
         </div>
       )}
-
-      {/* Rating Modal */}
-      {showRatingModal && selectedCompletedJob && (
-        <div className="modal-overlay" onClick={() => setShowRatingModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h3>Rate Your Experience</h3>
-            <p>How would you rate this job?</p>
-            <div className="rating-input">
-              {renderStars(rating, true, setRating, setHoverRating)}
-            </div>
-            <textarea
-              placeholder="Leave a comment (optional)"
-              value={ratingComment}
-              onChange={(e) => setRatingComment(e.target.value)}
-              rows="3"
-            />
-            <div className="modal-buttons">
-              <button onClick={handleSubmitRating} className="btn-primary" disabled={loading}>
-                Submit Rating
-              </button>
-              <button onClick={() => setShowRatingModal(false)} className="btn-secondary">
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Quick Actions */}
-      <div className="quick-actions">
-        <button onClick={() => setActiveTab('available')} className="action-btn primary">
-          🔍 Find More Jobs
-        </button>
-        <button onClick={fetchData} className="action-btn secondary">
-          🔄 Refresh Data
-        </button>
-      </div>
-    </div>
+    </AnimatedPage>
   );
 };
 

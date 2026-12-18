@@ -29,37 +29,34 @@ router.get('/leaderboard', protect, async (req, res) => {
 });
 
 // @route   GET /api/points/history
-// @desc    Get user's points history from reports
+// @desc    Get user's points history from completed reports
 // @access  Private
 router.get('/history', protect, async (req, res) => {
   try {
-    let reports = [];
-    
-    if (req.user.role === 'user') {
-      // Get reports where user is the reporter
-      reports = await WasteReport.find({ 
-        user: req.user.id,
-        status: 'cleaned'
-      })
-        .select('pointsAwarded status createdAt')
-        .sort('-createdAt');
-    } else {
-      // Get reports where user is the cleaner
-      reports = await WasteReport.find({ 
-        cleaner: req.user.id,
-        status: 'cleaned'
-      })
-        .select('pointsAwarded status createdAt')
-        .sort('-createdAt');
-    }
+    const isReporter = req.user.role === 'user';
+    const query = isReporter
+      ? { user: req.user.id, status: 'completed' }
+      : { acceptedBy: req.user.id, status: 'completed' };
 
-    const totalPoints = reports.reduce((sum, report) => sum + report.pointsAwarded, 0);
+    const reports = await WasteReport.find(query)
+      .select('userPoints cleanerPoints paymentAmount status completedAt createdAt')
+      .sort('-completedAt');
+
+    const history = reports.map((r) => ({
+      _id: r._id,
+      pointsAwarded: isReporter ? (r.userPoints || 0) : (r.cleanerPoints || 0),
+      paymentAmount: r.paymentAmount,
+      status: r.status,
+      completedAt: r.completedAt || r.createdAt
+    }));
+
+    const totalPoints = history.reduce((sum, item) => sum + item.pointsAwarded, 0);
 
     res.json({
       success: true,
       data: {
         totalPoints,
-        history: reports
+        history
       }
     });
   } catch (error) {

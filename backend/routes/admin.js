@@ -23,8 +23,8 @@ router.get('/commission-stats', protect, authorize('admin'), async (req, res) =>
     let totalPayments = 0;
     
     completedJobs.forEach(job => {
-      // Calculate commission if not already stored (10% of payment amount)
-      const commission = job.commission || (job.paymentAmount * 0.1);
+      // Calculate commission if not already stored (8% of payment amount)
+      const commission = job.commission ?? (job.paymentAmount * 0.08);
       totalCommission += commission;
       totalPayments += job.paymentAmount;
     });
@@ -40,7 +40,7 @@ router.get('/commission-stats', protect, authorize('admin'), async (req, res) =>
             year: { $year: '$completedAt' },
             month: { $month: '$completedAt' }
           },
-          totalCommission: { $sum: { $ifNull: ['$commission', { $multiply: ['$paymentAmount', 0.1] }] } },
+          totalCommission: { $sum: { $ifNull: ['$commission', { $multiply: ['$paymentAmount', 0.08] }] } },
           totalJobs: { $sum: 1 },
           totalAmount: { $sum: '$paymentAmount' }
         }
@@ -57,6 +57,11 @@ router.get('/commission-stats', protect, authorize('admin'), async (req, res) =>
     .sort({ completedAt: -1 })
     .limit(20);
     
+    // Get waste type breakdown across all reports
+    const reportsByType = await WasteReport.aggregate([
+      { $group: { _id: '$wasteType', count: { $sum: 1 } } }
+    ]);
+
     res.json({
       success: true,
       data: {
@@ -65,6 +70,7 @@ router.get('/commission-stats', protect, authorize('admin'), async (req, res) =>
         totalPayments,
         averageCommission: totalJobs > 0 ? totalCommission / totalJobs : 0,
         monthlyStats,
+        reportsByType,
         recentTransactions
       }
     });
@@ -86,7 +92,7 @@ router.get('/all-users', protect, authorize('admin'), async (req, res) => {
     console.log('=== ADMIN ALL USERS ===');
     console.log('Admin user:', req.user.email);
     
-    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    const users = await User.find().select('-password').sort({ joinDate: -1 });
     console.log(`Found ${users.length} users`);
     
     res.json({

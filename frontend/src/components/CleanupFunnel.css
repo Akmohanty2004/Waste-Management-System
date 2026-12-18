@@ -1,0 +1,151 @@
+.funnel-glass-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.58));
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 22px;
+  padding: 1.35rem 1.5rem;
+  box-shadow: 0 14px 34px rgba(15, 76, 129, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  margin-bottom: 1.5rem;
+}
+
+.funnel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.2rem;
+}
+
+.funnel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.funnel-badge-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #3b82f6, #0ea5e9);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+}
+
+.funnel-title-wrap h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.funnel-title-wrap p {
+  font-size: 0.76rem;
+  color: #64748b;
+  margin: 0.15rem 0 0;
+}
+
+.funnel-stages-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.4rem 0.25rem;
+}
+
+.funnel-stage-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 96px;
+  flex: 1;
+  padding: 0.5rem 0.4rem;
+  border-radius: 16px;
+  transition: background 0.2s ease;
+}
+
+.funnel-stage-node:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.funnel-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  margin-bottom: 0.55rem;
+  position: relative;
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
+}
+
+.funnel-circle.tone-blue {
+  background: linear-gradient(135deg, #60a5fa, #2563eb);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+}
+
+.funnel-circle.tone-sky {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.28);
+}
+
+.funnel-circle.tone-emerald {
+  background: linear-gradient(135deg, #34d399, #059669);
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.28);
+}
+
+.funnel-circle.tone-violet {
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.28);
+}
+
+.funnel-circle.tone-amber {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.28);
+}
+
+.funnel-circle.tone-teal {
+  background: linear-gradient(135deg, #2dd4bf, #0d9488);
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.28);
+}
+
+.funnel-stage-count {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.funnel-stage-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #334155;
+  margin-top: 0.2rem;
+}
+
+.funnel-stage-sub {
+  font-size: 0.67rem;
+  color: #64748b;
+  margin-top: 0.1rem;
+}
+
+.funnel-connector {
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+@media (max-width: 768px) {
+  .funnel-stages-row {
+    justify-content: flex-start;
+  }
+}
