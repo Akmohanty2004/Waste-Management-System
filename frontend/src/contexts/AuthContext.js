@@ -5,127 +5,105 @@ const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
+const TOKEN_KEY = 'token';
+const USER_KEY = 'user';
+
+const getTabSession = () => ({
+  token: sessionStorage.getItem(TOKEN_KEY),
+  user: sessionStorage.getItem(USER_KEY),
+});
+
+const saveTabSession = (token, userData) => {
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  if (userData) sessionStorage.setItem(USER_KEY, JSON.stringify(userData));
+};
+
+const clearTabSession = () => {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+};
+
 export const AuthProvider = ({ children }) => {
-  const hasStoredSession = Boolean(
-    localStorage.getItem('token') && localStorage.getItem('user')
-  );
+  const initialSession = getTabSession();
+  const hasStoredSession = Boolean(initialSession.token && initialSession.user);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(hasStoredSession);
   const [justLoggedOut, setJustLoggedOut] = useState(false);
   const [error, setError] = useState(null);
 
-  // ============================================
-  // AXIOS CONFIGURATION
-  // ============================================
-  
-  // Set axios default config
+  // Set axios defaults once for this tab
   const apiBaseUrl =
     process.env.REACT_APP_API_URL ||
     (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
   axios.defaults.baseURL = apiBaseUrl;
-  axios.defaults.timeout = 30000; // 30 seconds timeout
-  axios.defaults.withCredentials = true; // Send cookies with requests
+  axios.defaults.timeout = 30000;
+  axios.defaults.withCredentials = true;
   axios.defaults.headers.common['Content-Type'] = 'application/json';
   axios.defaults.headers.common['Accept'] = 'application/json';
 
-  // ============================================
-  // REQUEST INTERCEPTOR (Add token to every request)
-  // ============================================
-  axios.interceptors.request.use(
-    (config) => {
-      const token = localStorage.getItem('token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-      return config;
-    },
-    (error) => {
-      return Promise.reject(error);
-    }
-  );
-
-  // ============================================
-  // RESPONSE INTERCEPTOR (Handle errors globally)
-  // ============================================
-  axios.interceptors.response.use(
-    (response) => {
-      return response;
-    },
-    (error) => {
-      // Handle unauthorized errors (401)
-      if (error.response?.status === 401) {
-        console.log('Unauthorized access - logging out');
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        delete axios.defaults.headers.common['Authorization'];
-        setUser(null);
-        
-        // Redirect to login page if not already there
-        if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
-          window.location.href = '/login';
+  // Register interceptors once per mount and read token strictly from this tab's sessionStorage
+  useEffect(() => {
+    const reqInterceptor = axios.interceptors.request.use(
+      (config) => {
+        const { token } = getTabSession();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        } else {
+          delete config.headers.Authorization;
         }
-      }
-      
-      // Handle forbidden errors (403)
-      if (error.response?.status === 403) {
-        console.log('Forbidden access');
-        // You can show a notification here
-      }
-      
-      // Handle server errors (500)
-      if (error.response?.status === 500) {
-        console.error('Server error:', error.response?.data);
-      }
-      
-      // Handle network errors
-      if (error.code === 'ECONNABORTED') {
-        console.error('Request timeout - server not responding');
-      }
-      
-      if (error.message === 'Network Error') {
-        console.error('Network error - check your connection');
-      }
-      
-      return Promise.reject(error);
-    }
-  );
+        return config;
+      },
+      (err) => Promise.reject(err)
+    );
 
-  // ============================================
-  // LOAD USER FROM LOCAL STORAGE ON MOUNT
-  // ============================================
+    const resInterceptor = axios.interceptors.response.use(
+      (response) => response,
+      (err) => {
+        if (err.response?.status === 401) {
+          clearTabSession();
+          delete axios.defaults.headers.common['Authorization'];
+          setUser(null);
+
+          if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+            window.location.href = '/login';
+          }
+        }
+        return Promise.reject(err);
+      }
+    );
+
+    return () => {
+      axios.interceptors.request.eject(reqInterceptor);
+      axios.interceptors.response.eject(resInterceptor);
+    };
+  }, []);
+
+  // Load current tab's user session on mount/refresh
   useEffect(() => {
     const loadUser = async () => {
-      const token = localStorage.getItem('token');
-      const userData = localStorage.getItem('user');
-      
+      const { token, user: userData } = getTabSession();
+
       if (token && userData) {
         try {
-          // Set token in headers
           axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-          
-          // Verify token is still valid by fetching user data
           const response = await axios.get('/auth/me');
-          
+
           if (response.data.success) {
             setUser(response.data.data);
-            // Update localStorage with fresh user data
-            localStorage.setItem('user', JSON.stringify(response.data.data));
+            saveTabSession(null, response.data.data);
           } else {
-            // Token is invalid, clear storage
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
+            clearTabSession();
             delete axios.defaults.headers.common['Authorization'];
           }
-        } catch (error) {
-          console.error('Error loading user:', error);
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
+        } catch (err) {
+          console.error('Error loading user:', err);
+          clearTabSession();
           delete axios.defaults.headers.common['Authorization'];
         }
       }
       setLoading(false);
     };
-    
+
     loadUser();
   }, []);
 
@@ -177,9 +155,8 @@ export const AuthProvider = ({ children }) => {
       if (response.data.success) {
         const { token, ...userData } = response.data.data;
         
-        // Store token and user data
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
+        // Store token and user data isolated to this browser tab
+        saveTabSession(token, userData);
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         
         setUser(userData);
@@ -241,9 +218,8 @@ export const AuthProvider = ({ children }) => {
       if (response.data.success) {
         const { token, ...userData } = response.data.data;
         
-        // Store token and user data
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
+        // Store token and user data isolated to this browser tab
+        saveTabSession(token, userData);
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         
         setUser(userData);
@@ -267,9 +243,8 @@ export const AuthProvider = ({ children }) => {
   // LOGOUT FUNCTION
   // ============================================
   const logout = async () => {
-    // Clear auth state immediately so protected UI and Navbar unmount right away
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    // Clear auth state immediately for this tab only
+    clearTabSession();
     delete axios.defaults.headers.common['Authorization'];
     setJustLoggedOut(true);
     setUser(null);
@@ -290,10 +265,10 @@ export const AuthProvider = ({ children }) => {
       const response = await axios.put('/auth/update-profile', profileData);
       
       if (response.data.success) {
-        // Update user in state and localStorage
+        // Update user in state and this tab's sessionStorage
         const updatedUser = { ...user, ...response.data.data };
         setUser(updatedUser);
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        saveTabSession(null, updatedUser);
         
         return { success: true, message: response.data.message };
       }
@@ -337,7 +312,7 @@ export const AuthProvider = ({ children }) => {
       if (response.data.success) {
         const updatedUser = { ...user, ...response.data.data };
         setUser(updatedUser);
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        saveTabSession(null, updatedUser);
         return { success: true, user: updatedUser };
       }
     } catch (error) {

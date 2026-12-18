@@ -89,7 +89,7 @@ const ReporterDashboard = () => {
       const data = await addMoneyMutation.mutateAsync(Number(addAmount));
       if (data.success) {
         const updatedUser = { ...user, walletBalance: data.walletBalance };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
         if (setUser) setUser(updatedUser);
         setWalletBalance(data.walletBalance);
         showBanner(`✅ ${formatCurrency(addAmount)} added successfully!`, 'success');
@@ -110,7 +110,7 @@ const ReporterDashboard = () => {
       const data = await cancelReportMutation.mutateAsync(reportId);
       if (data.success) {
         const updatedUser = { ...user, walletBalance: data.walletBalance };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
         if (setUser) setUser(updatedUser);
         setWalletBalance(data.walletBalance);
         showBanner(data.message, 'success');
@@ -459,7 +459,7 @@ const ReporterDashboard = () => {
           user={{ ...user, points: stats?.userStats?.points ?? user?.points ?? 0 }}
           onRedeem={async (newBalance, newPoints) => {
             const updatedUser = { ...user, walletBalance: newBalance, points: newPoints };
-            localStorage.setItem('user', JSON.stringify(updatedUser));
+            sessionStorage.setItem('user', JSON.stringify(updatedUser));
             if (setUser) setUser(updatedUser);
             setWalletBalance(newBalance);
             await refreshUserData();

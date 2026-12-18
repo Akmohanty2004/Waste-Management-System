@@ -110,7 +110,7 @@ const ReportWaste = () => {
         setMessage(`✅ Report submitted! ₹${paymentAmount} has been held from your wallet.`);
         // Update user's wallet balance in context
         const updatedUser = { ...user, walletBalance: response.data.walletBalance };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
         
         setTimeout(() => {
           navigate('/reports');

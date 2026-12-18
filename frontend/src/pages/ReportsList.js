@@ -84,7 +84,7 @@ const ReportsList = () => {
         fetchActiveJobs();
         // Update user's wallet in context
         const updatedUser = { ...user, walletBalance: response.data.walletBalance };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
       }
     } catch (error) {
       alert('Error: ' + (error.response?.data?.message || 'Failed to complete job'));

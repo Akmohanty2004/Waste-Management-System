@@ -160,7 +160,7 @@ const CleanerDashboard = () => {
 
   const handlePointsRedeem = async (newBalance, newPoints) => {
     const updatedUser = { ...user, walletBalance: newBalance, points: newPoints };
-    localStorage.setItem('user', JSON.stringify(updatedUser));
+    sessionStorage.setItem('user', JSON.stringify(updatedUser));
     if (setUser) setUser(updatedUser);
     setWalletBalance(newBalance);
     setUserPoints(newPoints);

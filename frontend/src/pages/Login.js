@@ -54,7 +54,7 @@ const Login = () => {
 
       if (result.success) {
         queryClient.clear();
-        const storedUser = JSON.parse(localStorage.getItem('user'));
+        const storedUser = result.user || JSON.parse(sessionStorage.getItem('user') || 'null');
         if (storedUser?.role === 'admin') {
           navigate('/admin', { replace: true });
         } else {

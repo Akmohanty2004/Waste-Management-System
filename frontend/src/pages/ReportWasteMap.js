@@ -137,7 +137,7 @@ const ReportWasteForm = () => {
           walletBalance: data.walletBalance,
           totalReports: (user?.totalReports || 0) + 1,
         };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
         if (setUser) setUser(updatedUser);
         await refreshUserData();
 
