@@ -27,6 +27,24 @@ const WasteReportSchema = new mongoose.Schema({
       default: ''
     }
   },
+  cleanerLocation: {
+    lat: {
+      type: Number,
+      default: null
+    },
+    lng: {
+      type: Number,
+      default: null
+    },
+    accuracy: {
+      type: Number,
+      default: null
+    },
+    updatedAt: {
+      type: Date,
+      default: null
+    }
+  },
   description: {
     type: String,
     required: [true, 'Please add a description'],

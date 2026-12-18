@@ -7,10 +7,12 @@ import {
   useActiveJobs,
   useAcceptJobMutation,
 } from '../hooks/useWasteQueries';
+import { Loader2, RefreshCw } from 'lucide-react';
 import Map from '../components/Map';
 import DataTable from '../components/DataTable';
 import { AnimatedPage, MotionCard } from '../components/MotionPrimitives';
 import { ReportsListSkeleton } from '../components/Skeletons';
+import { LiveCleanerTrackerMap, CleanerLiveBroadcaster } from '../components/LiveCleanerTracker';
 import './ReportsList.css';
 
 const ReportsListContent = () => {
@@ -135,6 +137,12 @@ const ReportsListContent = () => {
       </div>
 
       {isCleaner && (
+        <div className="mb-4">
+          <CleanerLiveBroadcaster activeJobsCount={activeJobs.length} />
+        </div>
+      )}
+
+      {isCleaner && (
         <div className="tabs">
           <button
             type="button"
@@ -187,10 +195,17 @@ const ReportsListContent = () => {
                     <button
                       type="button"
                       onClick={() => handleAcceptJob(selectedReport._id)}
-                      className="btn-accept"
+                      className="btn-accept inline-flex items-center justify-center gap-2"
                       disabled={actionLoading === selectedReport._id}
                     >
-                      Accept Job
+                      {actionLoading === selectedReport._id ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" />
+                          <span>Accepting...</span>
+                        </>
+                      ) : (
+                        <span>Accept Job</span>
+                      )}
                     </button>
                   )}
                   {isCleaner &&
@@ -218,8 +233,9 @@ const ReportsListContent = () => {
                   : 'No pending waste reports available. Check back later.'}
               </p>
               {isCleaner && (
-                <button type="button" onClick={() => refetch()} className="refresh-btn">
-                  🔄 Refresh
+                <button type="button" onClick={() => refetch()} className="refresh-btn inline-flex items-center gap-2">
+                  <RefreshCw size={15} />
+                  <span>Refresh Jobs</span>
                 </button>
               )}
             </div>
@@ -284,14 +300,25 @@ const ReportsListContent = () => {
                       <button
                         type="button"
                         onClick={() => handleAcceptJob(report._id)}
-                        className="btn-accept"
+                        className="btn-accept inline-flex items-center justify-center gap-2"
                         disabled={actionLoading === report._id}
                       >
-                        {actionLoading === report._id
-                          ? 'Processing...'
-                          : `Accept Job (₹${report.paymentAmount})`}
+                        {actionLoading === report._id ? (
+                          <>
+                            <Loader2 size={15} className="animate-spin" />
+                            <span>Accepting Job...</span>
+                          </>
+                        ) : (
+                          <span>Accept Job (₹{report.paymentAmount})</span>
+                        )}
                       </button>
                     )}
+
+                    {!isCleaner &&
+                      report.acceptedBy &&
+                      ['accepted', 'in-progress', 'waiting_verification'].includes(report.status) && (
+                        <LiveCleanerTrackerMap report={report} onManualRefresh={refetch} />
+                      )}
 
                     {isCleaner &&
                       activeTab === 'active' &&

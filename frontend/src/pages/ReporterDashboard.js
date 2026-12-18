@@ -11,6 +11,8 @@ import {
   RefreshCw,
   FileText,
   Sparkles,
+  Loader2,
+  Radio,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -30,6 +32,7 @@ import CleanupFunnel from '../components/CleanupFunnel';
 import DataTable from '../components/DataTable';
 import { AnimatedPage, MotionCard, AnimatedNumber, GlassModal } from '../components/MotionPrimitives';
 import { DashboardSkeleton } from '../components/Skeletons';
+import { LiveCleanerTrackerMap } from '../components/LiveCleanerTracker';
 import './Dashboard.css';
 
 const ReporterDashboard = () => {
@@ -49,11 +52,13 @@ const ReporterDashboard = () => {
   const [rating, setRating] = useState(0);
   const [ratingComment, setRatingComment] = useState('');
   const [hoverRating, setHoverRating] = useState(0);
+  const [busyActionId, setBusyActionId] = useState(null);
+  const [busyType, setBusyType] = useState('');
 
   const isReporter = user?.role === 'user';
   const { data: stats, isLoading: statsLoading, isFetching, refetch: refetchStats } = useWasteStats(isReporter);
   const { data: pendingVerification = [] } = usePendingVerification(isReporter);
-  const { data: recentReports = [], isLoading: reportsLoading } = useWasteReports(isReporter);
+  const { data: recentReports = [], isLoading: reportsLoading, refetch: refetchReports } = useWasteReports(isReporter);
   const { data: rejectedJobs = [] } = useRejectedJobs(isReporter);
   const { data: completedJobs = [] } = useCompletedJobs(isReporter);
 
@@ -106,6 +111,8 @@ const ReporterDashboard = () => {
     if (!window.confirm('Are you sure you want to cancel this report? The money will be refunded to your wallet.')) {
       return;
     }
+    setBusyActionId(reportId);
+    setBusyType('cancel');
     try {
       const data = await cancelReportMutation.mutateAsync(reportId);
       if (data.success) {
@@ -118,10 +125,15 @@ const ReporterDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Failed to cancel report', 'error');
+    } finally {
+      setBusyActionId(null);
+      setBusyType('');
     }
   };
 
   const handleVerify = async (jobId, approved) => {
+    setBusyActionId(jobId);
+    setBusyType(approved ? 'approve' : 'reject');
     try {
       const data = await verifyJobMutation.mutateAsync({
         jobId,
@@ -137,6 +149,9 @@ const ReporterDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Verification failed', 'error');
+    } finally {
+      setBusyActionId(null);
+      setBusyType('');
     }
   };
 
@@ -144,6 +159,8 @@ const ReporterDashboard = () => {
     if (!window.confirm('Are you sure you want to cancel this rejection? This will release the payment to the cleaner.')) {
       return;
     }
+    setBusyActionId(reportId);
+    setBusyType('cancel-rejection');
     try {
       const data = await cancelRejectionMutation.mutateAsync(reportId);
       if (data.success) {
@@ -153,6 +170,9 @@ const ReporterDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Failed to cancel rejection', 'error');
+    } finally {
+      setBusyActionId(null);
+      setBusyType('');
     }
   };
 
@@ -161,6 +181,7 @@ const ReporterDashboard = () => {
       showBanner('Please select a rating', 'error');
       return;
     }
+    setBusyType('rate');
     try {
       const data = await rateJobMutation.mutateAsync({
         jobId: selectedCompletedJob._id,
@@ -175,6 +196,8 @@ const ReporterDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Failed to submit rating', 'error');
+    } finally {
+      setBusyType('');
     }
   };
 
@@ -446,8 +469,15 @@ const ReporterDashboard = () => {
                   step="10"
                   autoFocus
                 />
-                <button type="button" onClick={handleAddMoney} disabled={addMoneyMutation.isPending}>
-                  {addMoneyMutation.isPending ? 'Adding...' : 'Add to Wallet'}
+                <button type="button" onClick={handleAddMoney} disabled={addMoneyMutation.isPending} className="inline-flex items-center justify-center gap-2">
+                  {addMoneyMutation.isPending ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Adding Funds...</span>
+                    </>
+                  ) : (
+                    <span>Add to Wallet</span>
+                  )}
                 </button>
                 <small>Minimum: ₹10 | Maximum: ₹100,000</small>
               </motion.div>
@@ -542,6 +572,23 @@ const ReporterDashboard = () => {
         )}
       </AnimatePresence>
 
+      {/* Live Cleaner Tracking Alert for Reporters */}
+      {recentReports.some((r) => r.acceptedBy && ['accepted', 'in-progress', 'waiting_verification'].includes(r.status)) && (
+        <div className="rounded-2xl border border-sky-200/80 bg-white/85 px-4 py-3 backdrop-blur-xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-slate-800">
+            <Radio size={17} className="text-sky-600 animate-pulse" />
+            <span>A cleaner is assigned to your waste report — track their live GPS location!</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('reports')}
+            className="rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm hover:brightness-105 transition"
+          >
+            Open Live Cleaner Tracker
+          </button>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="dashboard-tabs">
         <button
@@ -622,18 +669,32 @@ const ReporterDashboard = () => {
                         <button
                           type="button"
                           onClick={() => handleVerify(job._id, true)}
-                          className="btn-approve"
+                          className="btn-approve inline-flex items-center justify-center gap-1.5"
                           disabled={isBusy}
                         >
-                          ✅ Approve &amp; Release Payment
+                          {busyActionId === job._id && busyType === 'approve' ? (
+                            <>
+                              <Loader2 size={14} className="animate-spin" />
+                              <span>Approving...</span>
+                            </>
+                          ) : (
+                            <span>✅ Approve &amp; Release Payment</span>
+                          )}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleVerify(job._id, false)}
-                          className="btn-reject"
+                          className="btn-reject inline-flex items-center justify-center gap-1.5"
                           disabled={isBusy}
                         >
-                          ❌ Reject &amp; Refund
+                          {busyActionId === job._id && busyType === 'reject' ? (
+                            <>
+                              <Loader2 size={14} className="animate-spin" />
+                              <span>Refunding...</span>
+                            </>
+                          ) : (
+                            <span>❌ Reject &amp; Refund</span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -698,10 +759,17 @@ const ReporterDashboard = () => {
                       <button
                         type="button"
                         onClick={() => handleCancelReport(report._id)}
-                        className="btn-cancel-report"
+                        className="btn-cancel-report inline-flex items-center justify-center gap-1.5"
                         disabled={isBusy}
                       >
-                        ❌ Cancel Report &amp; Get Refund
+                        {busyActionId === report._id && busyType === 'cancel' ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>Cancelling &amp; Refunding...</span>
+                          </>
+                        ) : (
+                          <span>❌ Cancel Report &amp; Get Refund</span>
+                        )}
                       </button>
                     )}
 
@@ -711,26 +779,34 @@ const ReporterDashboard = () => {
                       </div>
                     )}
 
-                    {report.acceptedBy && report.status === 'accepted' && (
-                      <div className="accepted-info">
-                        <strong>Accepted by:</strong> {report.acceptedBy.name}
-                      </div>
+                    {report.acceptedBy && (report.status === 'accepted' || report.status === 'in-progress') && (
+                      <>
+                        <div className="accepted-info">
+                          <strong>Accepted by:</strong> {report.acceptedBy.name}
+                        </div>
+                        <LiveCleanerTrackerMap report={report} onManualRefresh={refetchReports} />
+                      </>
                     )}
 
                     {report.status === 'waiting_verification' && (
-                      <div className="waiting-info">
-                        <strong>⏳ Waiting for your verification</strong>{' '}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTab('pending');
-                            setSelectedJob(report._id);
-                          }}
-                          className="btn-verify-small"
-                        >
-                          Verify Now
-                        </button>
-                      </div>
+                      <>
+                        {report.acceptedBy && (
+                          <LiveCleanerTrackerMap report={report} onManualRefresh={refetchReports} />
+                        )}
+                        <div className="waiting-info">
+                          <strong>⏳ Waiting for your verification</strong>{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('pending');
+                              setSelectedJob(report._id);
+                            }}
+                            className="btn-verify-small"
+                          >
+                            Verify Now
+                          </button>
+                        </div>
+                      </>
                     )}
 
                     {report.status === 'completed' && (
@@ -877,10 +953,17 @@ const ReporterDashboard = () => {
                   <button
                     type="button"
                     onClick={() => handleCancelRejection(job._id)}
-                    className="btn-cancel-rejection"
+                    className="btn-cancel-rejection inline-flex items-center justify-center gap-1.5"
                     disabled={isBusy}
                   >
-                    ↺ Cancel Rejection &amp; Release Payment
+                    {busyActionId === job._id && busyType === 'cancel-rejection' ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Releasing Payment...</span>
+                      </>
+                    ) : (
+                      <span>↺ Cancel Rejection &amp; Release Payment</span>
+                    )}
                   </button>
                 </MotionCard>
               ))}
@@ -903,8 +986,15 @@ const ReporterDashboard = () => {
           rows="3"
         />
         <div className="modal-buttons">
-          <button type="button" onClick={handleSubmitRating} className="btn-primary" disabled={isBusy}>
-            Submit Rating
+          <button type="button" onClick={handleSubmitRating} className="btn-primary inline-flex items-center justify-center gap-2" disabled={isBusy}>
+            {busyType === 'rate' ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                <span>Submitting Rating...</span>
+              </>
+            ) : (
+              <span>Submit Rating</span>
+            )}
           </button>
           <button type="button" onClick={() => setShowRatingModal(false)} className="btn-secondary">
             Cancel

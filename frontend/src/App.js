@@ -13,6 +13,7 @@ import ReportWaste from './pages/ReportWasteMap';
 import ReportsList from './pages/ReportsListMap';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
+import CleanerNewReportPopup from './components/CleanerNewReportPopup';
 import './App.css';
 
 const queryClient = new QueryClient({
@@ -28,6 +29,7 @@ const queryClient = new QueryClient({
 const PortalLayout = ({ children }) => (
   <div className="portal-shell">
     <Navbar />
+    <CleanerNewReportPopup />
     <main className="portal-main">{children}</main>
   </div>
 );

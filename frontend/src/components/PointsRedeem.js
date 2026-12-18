@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star, ArrowRightLeft } from 'lucide-react';
+import { Star, ArrowRightLeft, Loader2 } from 'lucide-react';
 import { useRedeemPointsMutation } from '../hooks/useWasteQueries';
 import { AnimatedNumber } from './MotionPrimitives';
 import './PointsRedeem.css';
@@ -79,8 +79,17 @@ const PointsRedeem = ({ user, onRedeem }) => {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
         >
-          <ArrowRightLeft size={16} />
-          <span>{redeemMutation.isPending ? 'Processing...' : 'Redeem to Wallet'}</span>
+          {redeemMutation.isPending ? (
+            <>
+              <Loader2 size={16} className="animate-spin" />
+              <span>Redeeming...</span>
+            </>
+          ) : (
+            <>
+              <ArrowRightLeft size={16} />
+              <span>Redeem to Wallet</span>
+            </>
+          )}
         </motion.button>
       </div>
 

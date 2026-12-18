@@ -43,7 +43,7 @@ export const useWasteReports = (enabled = true) =>
       return data.data || [];
     },
     enabled,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
 
 export const usePendingVerification = (enabled = true) =>
@@ -54,7 +54,7 @@ export const usePendingVerification = (enabled = true) =>
       return data.data || [];
     },
     enabled,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
 
 export const useActiveJobs = (enabled = true) =>
@@ -65,7 +65,7 @@ export const useActiveJobs = (enabled = true) =>
       return data.data || [];
     },
     enabled,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
 
 export const useWaitingVerification = (enabled = true) =>
@@ -76,7 +76,7 @@ export const useWaitingVerification = (enabled = true) =>
       return data.data || [];
     },
     enabled,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
 
 export const useRejectedJobs = (enabled = true) =>
@@ -241,5 +241,22 @@ export const useRedeemPointsMutation = () => {
       return data;
     },
     onSuccess: () => invalidateAllWasteAndAdmin(queryClient),
+  });
+};
+
+export const useUpdateCleanerLiveLocationMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ lat, lng, accuracy }) => {
+      const { data } = await axios.put('/waste/cleaner/live-location', {
+        lat,
+        lng,
+        accuracy,
+      });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
+    },
   });
 };

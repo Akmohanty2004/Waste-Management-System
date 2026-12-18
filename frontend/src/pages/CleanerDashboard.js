@@ -8,6 +8,7 @@ import {
   Briefcase,
   RefreshCw,
   Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -26,6 +27,7 @@ import CleanupFunnel from '../components/CleanupFunnel';
 import DataTable from '../components/DataTable';
 import { AnimatedPage, MotionCard, AnimatedNumber } from '../components/MotionPrimitives';
 import { DashboardSkeleton } from '../components/Skeletons';
+import { CleanerLiveBroadcaster } from '../components/LiveCleanerTracker';
 import './Dashboard.css';
 
 const CleanerDashboard = () => {
@@ -35,6 +37,8 @@ const CleanerDashboard = () => {
   const [afterImagePreview, setAfterImagePreview] = useState('');
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('');
+  const [busyJobId, setBusyJobId] = useState(null);
+  const [busyAction, setBusyAction] = useState('');
   const [activeTab, setActiveTab] = useState('available');
   const [walletBalance, setWalletBalance] = useState(user?.walletBalance || 0);
   const [userPoints, setUserPoints] = useState(user?.points || 0);
@@ -81,6 +85,8 @@ const CleanerDashboard = () => {
   const getCleanerPoints = (paymentAmount) => Math.floor((paymentAmount * 1) / 100);
 
   const handleAcceptJob = async (jobId) => {
+    setBusyJobId(jobId);
+    setBusyAction('accept');
     try {
       const data = await acceptMutation.mutateAsync(jobId);
       if (data.success) {
@@ -89,6 +95,9 @@ const CleanerDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Failed to accept job', 'error');
+    } finally {
+      setBusyJobId(null);
+      setBusyAction('');
     }
   };
 
@@ -96,6 +105,8 @@ const CleanerDashboard = () => {
     if (!window.confirm('Are you sure you want to cancel this job? It will become available for other cleaners.')) {
       return;
     }
+    setBusyJobId(jobId);
+    setBusyAction('cancel');
     try {
       const data = await cancelJobMutation.mutateAsync(jobId);
       if (data.success) {
@@ -103,6 +114,9 @@ const CleanerDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Failed to cancel job', 'error');
+    } finally {
+      setBusyJobId(null);
+      setBusyAction('');
     }
   };
 
@@ -111,6 +125,8 @@ const CleanerDashboard = () => {
       showBanner('Please upload an after-cleaning photo', 'error');
       return;
     }
+    setBusyJobId(jobId);
+    setBusyAction('upload');
     try {
       const data = await uploadAfterMutation.mutateAsync({
         jobId,
@@ -124,6 +140,9 @@ const CleanerDashboard = () => {
       }
     } catch (error) {
       showBanner(error.response?.data?.message || 'Failed to upload photo', 'error');
+    } finally {
+      setBusyJobId(null);
+      setBusyAction('');
     }
   };
 
@@ -446,6 +465,9 @@ const CleanerDashboard = () => {
         )}
       </AnimatePresence>
 
+      {/* Live GPS Broadcaster for Active Cleanups */}
+      <CleanerLiveBroadcaster activeJobsCount={activeJobs.length} />
+
       {/* Tabs */}
       <div className="dashboard-tabs">
         <button
@@ -517,10 +539,17 @@ const CleanerDashboard = () => {
                   <button
                     type="button"
                     onClick={() => handleAcceptJob(job._id)}
-                    className="btn-accept"
+                    className="btn-accept inline-flex items-center justify-center gap-2"
                     disabled={isBusy}
                   >
-                    Accept Job
+                    {busyJobId === job._id && busyAction === 'accept' ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>Accepting Job...</span>
+                      </>
+                    ) : (
+                      <span>Accept Job</span>
+                    )}
                   </button>
                 </MotionCard>
               ))}
@@ -558,10 +587,17 @@ const CleanerDashboard = () => {
                         <button
                           type="button"
                           onClick={() => handleUploadAfterPhoto(job._id)}
-                          className="btn-upload"
+                          className="btn-upload inline-flex items-center justify-center gap-2"
                           disabled={isBusy}
                         >
-                          Submit for Verification
+                          {busyJobId === job._id && busyAction === 'upload' ? (
+                            <>
+                              <Loader2 size={15} className="animate-spin" />
+                              <span>Uploading Photo...</span>
+                            </>
+                          ) : (
+                            <span>Submit for Verification</span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -585,10 +621,17 @@ const CleanerDashboard = () => {
                       <button
                         type="button"
                         onClick={() => handleCancelJob(job._id)}
-                        className="btn-cancel-job"
+                        className="btn-cancel-job inline-flex items-center justify-center gap-2"
                         disabled={isBusy}
                       >
-                        Cancel Job
+                        {busyJobId === job._id && busyAction === 'cancel' ? (
+                          <>
+                            <Loader2 size={15} className="animate-spin" />
+                            <span>Cancelling...</span>
+                          </>
+                        ) : (
+                          <span>Cancel Job</span>
+                        )}
                       </button>
                     </div>
                   )}

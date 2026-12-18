@@ -1,13 +1,14 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Camera, MapPin, Coins, FileText, ArrowRight, X } from 'lucide-react';
+import { Camera, MapPin, Coins, FileText, ArrowRight, X, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { GoogleMapsProvider, useGoogleMaps } from '../contexts/GoogleMapsContext';
 import { useCreateReportMutation } from '../hooks/useWasteQueries';
 import LocationSearch from '../components/LocationSearch';
 import Map from '../components/Map';
 import { AnimatedPage, MotionCard } from '../components/MotionPrimitives';
+import { SkeletonLine } from '../components/Skeletons';
 import './ReportWaste.css';
 
 const ReportWasteForm = () => {
@@ -178,144 +179,164 @@ const ReportWasteForm = () => {
         )}
 
         <form onSubmit={handleSubmit} className="report-form">
-          <div className="form-row">
-            <div className="form-section">
-              <label>
-                <Camera size={15} /> Waste Area Photo
-              </label>
-              <div className="image-upload-area">
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  ref={fileInputRef}
-                  style={{ display: 'none' }}
-                />
-                {!imagePreview ? (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current.click()}
-                    className="upload-btn"
-                  >
-                    📷 Click to upload waste photo
-                  </button>
-                ) : (
-                  <div className="image-preview-container">
-                    <img src={imagePreview} alt="Preview" className="image-preview" />
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Left Details Column */}
+            <div className="xl:col-span-5 flex flex-col gap-4">
+              <div className="form-section">
+                <label>
+                  <Camera size={15} /> Waste Area Photo
+                </label>
+                <div className="image-upload-area">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    ref={fileInputRef}
+                    style={{ display: 'none' }}
+                  />
+                  {!imagePreview ? (
                     <button
                       type="button"
-                      onClick={() => setImagePreview('')}
-                      className="remove-image"
-                      aria-label="Remove image"
+                      onClick={() => fileInputRef.current.click()}
+                      className="upload-btn"
                     >
-                      <X size={15} />
+                      📷 Click to upload waste photo
                     </button>
+                  ) : (
+                    <div className="image-preview-container">
+                      <img src={imagePreview} alt="Preview" className="image-preview" />
+                      <button
+                        type="button"
+                        onClick={() => setImagePreview('')}
+                        className="remove-image"
+                        aria-label="Remove image"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="form-section">
+                <label>
+                  <Coins size={15} /> Reward Amount (₹)
+                </label>
+                <input
+                  type="number"
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  placeholder="Enter amount (₹10 - ₹10,000)"
+                  min="10"
+                  max="10000"
+                  step="10"
+                  required
+                />
+                <small>
+                  Held in escrow and distributed (90% cleaner, 8% platform, 2% eco points) upon
+                  verification.
+                </small>
+              </div>
+
+              <div className="form-row">
+                <div className="form-section">
+                  <label>🗑️ Waste Type</label>
+                  <select value={wasteType} onChange={(e) => setWasteType(e.target.value)}>
+                    <option value="plastic">Plastic Waste</option>
+                    <option value="organic">Organic Waste</option>
+                    <option value="electronic">Electronic Waste</option>
+                    <option value="hazardous">Hazardous Waste</option>
+                    <option value="mixed">Mixed Waste</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+
+                <div className="form-section">
+                  <label>⚠️ Severity Level</label>
+                  <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
+                    <option value="low">Low - Small amount</option>
+                    <option value="medium">Medium - Moderate amount</option>
+                    <option value="high">High - Large amount</option>
+                    <option value="critical">Critical - Emergency</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-section">
+                <label>
+                  <FileText size={15} /> Description
+                </label>
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Describe the waste area (size, type, exact landmark, etc.)"
+                  rows="4"
+                  maxLength="500"
+                  required
+                />
+                <div className="char-count">{description.length}/500</div>
+              </div>
+
+              <motion.button
+                type="submit"
+                disabled={createReportMutation.isPending}
+                className="submit-btn w-full"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.985 }}
+              >
+                {createReportMutation.isPending ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    <span>Submitting Waste Report...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Report Waste (₹{paymentAmount || 0} Reward)</span>
+                    <ArrowRight size={17} />
+                  </>
+                )}
+              </motion.button>
+
+              {createReportMutation.isPending && (
+                <div className="rounded-2xl border border-sky-200/80 bg-sky-50/80 p-3 space-y-2">
+                  <p className="text-[11px] font-extrabold text-sky-700">
+                    Uploading photo &amp; alerting nearby cleaners...
+                  </p>
+                  <SkeletonLine className="h-5 rounded-xl" />
+                </div>
+              )}
+            </div>
+
+            {/* Right Interactive Location & Live GPS Map Column */}
+            <div className="xl:col-span-7 flex flex-col gap-4">
+              <div className="form-section">
+                <label>
+                  <MapPin size={15} /> Search Location
+                </label>
+                <LocationSearch
+                  onLocationSelect={handleLocationSelect}
+                  placeholder="Search for a location or enter Lat, Lng..."
+                />
+              </div>
+
+              <div className="form-section">
+                <label>🗺️ Interactive Map, Coordinates &amp; Live Tracking</label>
+                <div className="map-wrapper">
+                  <Map
+                    reports={[]}
+                    onLocationClick={handleMapLocationClick}
+                    selectedLocation={location}
+                    selectedReport={null}
+                  />
+                </div>
+                {location && (
+                  <div className="location-confirmation">
+                    ✅ Location selected: {location.address}
                   </div>
                 )}
               </div>
             </div>
-
-            <div className="form-section">
-              <label>
-                <Coins size={15} /> Reward Amount (₹)
-              </label>
-              <input
-                type="number"
-                value={paymentAmount}
-                onChange={(e) => setPaymentAmount(e.target.value)}
-                placeholder="Enter amount (₹10 - ₹10,000)"
-                min="10"
-                max="10000"
-                step="10"
-                required
-              />
-              <small>
-                Held in escrow and distributed (90% cleaner, 8% platform, 2% eco points) upon
-                verification.
-              </small>
-            </div>
           </div>
-
-          <div className="form-section">
-            <label>
-              <MapPin size={15} /> Search Location
-            </label>
-            <LocationSearch
-              onLocationSelect={handleLocationSelect}
-              placeholder="Search for a location..."
-            />
-          </div>
-
-          <div className="form-section">
-            <label>🗺️ Interactive Map, Coordinates &amp; Live Tracking</label>
-            <div className="map-wrapper">
-              <Map
-                reports={[]}
-                onLocationClick={handleMapLocationClick}
-                selectedLocation={location}
-                selectedReport={null}
-              />
-            </div>
-            {location && (
-              <div className="location-confirmation">
-                ✅ Location selected: {location.address}
-              </div>
-            )}
-          </div>
-
-          <div className="form-row">
-            <div className="form-section">
-              <label>🗑️ Waste Type</label>
-              <select value={wasteType} onChange={(e) => setWasteType(e.target.value)}>
-                <option value="plastic">Plastic Waste</option>
-                <option value="organic">Organic Waste</option>
-                <option value="electronic">Electronic Waste</option>
-                <option value="hazardous">Hazardous Waste</option>
-                <option value="mixed">Mixed Waste</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-
-            <div className="form-section">
-              <label>⚠️ Severity Level</label>
-              <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
-                <option value="low">Low - Small amount</option>
-                <option value="medium">Medium - Moderate amount</option>
-                <option value="high">High - Large amount</option>
-                <option value="critical">Critical - Emergency</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="form-section">
-            <label>
-              <FileText size={15} /> Description
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe the waste area (size, type, exact landmark, etc.)"
-              rows="4"
-              maxLength="500"
-              required
-            />
-            <div className="char-count">{description.length}/500</div>
-          </div>
-
-          <motion.button
-            type="submit"
-            disabled={createReportMutation.isPending}
-            className="submit-btn"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.985 }}
-          >
-            <span>
-              {createReportMutation.isPending
-                ? 'Submitting Report...'
-                : `Report Waste (₹${paymentAmount || 0} Reward)`}
-            </span>
-            <ArrowRight size={17} />
-          </motion.button>
         </form>
       </MotionCard>
     </AnimatedPage>

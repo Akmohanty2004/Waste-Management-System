@@ -300,6 +300,15 @@ router.post('/report/:id/accept', protect, authorize('cleaner'), async (req, res
     report.verificationStatus = 'pending';
     report.rejectionReason = null;
     report.cleanerAmount = cleanerAmount;
+    const { lat, lng, accuracy } = req.body || {};
+    if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      report.cleanerLocation = {
+        lat: Number(lat),
+        lng: Number(lng),
+        accuracy: Number.isFinite(Number(accuracy)) ? Number(accuracy) : null,
+        updatedAt: new Date()
+      };
+    }
     await report.save();
 
     res.json({
@@ -1038,6 +1047,104 @@ router.post('/report/:id/rate', protect, authorize('user'), async (req, res) => 
     
   } catch (error) {
     console.error('Rating error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+});
+
+// Helper to validate cleaner GPS coordinates
+const parseValidCoordinates = (body = {}) => {
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return null;
+  }
+  return {
+    lat,
+    lng,
+    accuracy: Number.isFinite(Number(body.accuracy)) ? Number(body.accuracy) : null,
+    updatedAt: new Date()
+  };
+};
+
+// @route   PUT /api/waste/cleaner/live-location
+// @desc    Cleaner broadcasts live GPS location to all active accepted jobs
+// @access  Private (Cleaners only)
+router.put('/cleaner/live-location', protect, authorize('cleaner'), async (req, res) => {
+  try {
+    const coords = parseValidCoordinates(req.body);
+    if (!coords) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid latitude (-90..90) and longitude (-180..180) are required'
+      });
+    }
+
+    const result = await WasteReport.updateMany(
+      {
+        acceptedBy: req.user.id,
+        status: { $in: ['accepted', 'in-progress', 'waiting_verification'] }
+      },
+      {
+        $set: { cleanerLocation: coords }
+      }
+    );
+
+    res.json({
+      success: true,
+      updatedCount: result.modifiedCount || 0,
+      cleanerLocation: coords
+    });
+  } catch (error) {
+    console.error('Live location broadcast error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+});
+
+// @route   PUT /api/waste/report/:id/location
+// @desc    Cleaner updates live GPS coordinates for a specific accepted report
+// @access  Private (Cleaners only)
+router.put('/report/:id/location', protect, authorize('cleaner'), async (req, res) => {
+  try {
+    const coords = parseValidCoordinates(req.body);
+    if (!coords) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid latitude (-90..90) and longitude (-180..180) are required'
+      });
+    }
+
+    const report = await WasteReport.findById(req.params.id);
+    if (!report) {
+      return res.status(404).json({
+        success: false,
+        message: 'Report not found'
+      });
+    }
+
+    if (report.acceptedBy?.toString() !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the assigned cleaner can update live location for this job'
+      });
+    }
+
+    report.cleanerLocation = coords;
+    await report.save();
+
+    res.json({
+      success: true,
+      data: report.cleanerLocation
+    });
+  } catch (error) {
+    console.error('Report location update error:', error);
     res.status(500).json({
       success: false,
       message: 'Server error',
