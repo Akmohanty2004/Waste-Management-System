@@ -1,18 +1,53 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.90), rgba(240, 248, 255, 0.72));
-  --glass-bg-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(240, 249, 255, 0.84));
-  --glass-border: rgba(255, 255, 255, 0.96);
-  --glass-shadow: 0 18px 42px rgba(15, 65, 120, 0.14), 0 4px 12px rgba(15, 65, 120, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --accent-blue: #2563eb;
-  --accent-sky: #0ea5e9;
+  --sidebar-width: 260px;
+  --sidebar-gap: 1rem;
+  --metal-bg-deep: #06120d;
+  --metal-bg-mid: #0c2219;
+  --metal-surface:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(145deg, rgba(22, 52, 41, 0.92) 0%, rgba(11, 29, 22, 0.95) 55%, rgba(7, 20, 15, 0.97) 100%);
+  --metal-surface-strong:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(145deg, rgba(26, 61, 48, 0.96) 0%, rgba(12, 33, 25, 0.98) 100%);
+  --metal-well: rgba(5, 16, 12, 0.85);
+  --metal-border: rgba(110, 231, 183, 0.22);
+  --metal-border-strong: rgba(167, 243, 208, 0.34);
+  --metal-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.56),
+    0 4px 12px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(209, 250, 229, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+  --metal-shadow-hover:
+    0 26px 56px rgba(0, 0, 0, 0.66),
+    0 0 28px rgba(16, 185, 129, 0.2),
+    inset 0 1px 0 rgba(209, 250, 229, 0.36);
+  --glass-bg: var(--metal-surface);
+  --glass-bg-strong: var(--metal-surface-strong);
+  --glass-border: var(--metal-border);
+  --glass-shadow: var(--metal-shadow);
+  --text-primary: #ecfdf5;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8fb4a3;
   --accent-emerald: #10b981;
-  --accent-violet: #7c3aed;
-  --accent-amber: #f59e0b;
+  --accent-jade: #34d399;
+  --accent-teal: #14b8a6;
+  --accent-gold: #fbbf24;
+  --accent-brass: #d4af37;
+  --accent-ruby: #ef4444;
 }
 
 body {
@@ -20,10 +55,17 @@ body {
   min-height: 100vh;
   color: var(--text-primary);
   background:
-    radial-gradient(circle at 8% 12%, rgba(37, 99, 235, 0.28), transparent 38%),
-    radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.24), transparent 40%),
-    radial-gradient(circle at 78% 88%, rgba(124, 58, 237, 0.18), transparent 42%),
-    linear-gradient(145deg, #b8dcff 0%, #d4ecff 45%, #bce8e5 100%);
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.22), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(20, 184, 166, 0.18), transparent 38%),
+    radial-gradient(circle at 75% 86%, rgba(212, 175, 55, 0.09), transparent 40%),
+    linear-gradient(155deg, #050f0b 0%, #091d15 48%, #071611 100%);
   background-attachment: fixed;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -48,67 +90,68 @@ body {
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  opacity: 0.24;
-  filter: saturate(1.18) contrast(1.05);
+  opacity: 0.14;
+  filter: hue-rotate(-38deg) saturate(1.18) contrast(1.15) brightness(0.62);
 }
 
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(85px);
-  opacity: 0.55;
+  filter: blur(110px);
+  opacity: 0.45;
   pointer-events: none;
 }
 
 .ambient-orb.orb-1 {
-  width: 420px;
-  height: 420px;
-  background: rgba(37, 99, 235, 0.35);
-  top: -120px;
+  width: 480px;
+  height: 480px;
+  background: rgba(16, 185, 129, 0.26);
+  top: -140px;
   left: -80px;
 }
 
 .ambient-orb.orb-2 {
-  width: 360px;
-  height: 360px;
-  background: rgba(16, 185, 129, 0.32);
-  bottom: -90px;
-  right: 6%;
+  width: 420px;
+  height: 420px;
+  background: rgba(5, 150, 105, 0.24);
+  bottom: -110px;
+  right: 4%;
 }
 
 .ambient-orb.orb-3 {
-  width: 290px;
-  height: 290px;
-  background: rgba(124, 58, 237, 0.24);
-  top: 40%;
-  left: 38%;
+  width: 320px;
+  height: 320px;
+  background: rgba(212, 175, 55, 0.12);
+  top: 42%;
+  left: 44%;
 }
 
+/* ============================================
+   PORTAL LAYOUT WITH TRUE FIXED SIDEBAR
+   ============================================ */
 .portal-shell {
   position: relative;
   z-index: 1;
-  display: flex;
   min-height: 100vh;
   width: 100%;
-  padding: 1rem;
-  gap: 1.15rem;
-  max-width: 1680px;
-  margin: 0 auto;
+  padding: 1rem 1.25rem 1.5rem 1rem;
+  box-sizing: border-box;
 }
 
 .portal-main {
-  flex: 1;
   min-width: 0;
+  margin-left: calc(var(--sidebar-width) + var(--sidebar-gap));
   display: flex;
   flex-direction: column;
+  width: calc(100% - var(--sidebar-width) - var(--sidebar-gap));
 }
 
 .glass-panel {
-  background: var(--glass-bg);
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  border: 1.5px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--metal-surface);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--metal-border);
+  box-shadow: var(--metal-shadow);
   border-radius: 22px;
 }
 
@@ -121,8 +164,51 @@ body {
   min-height: 55vh;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1e3a8a;
+  color: #6ee7b7;
   gap: 0.75rem;
+}
+
+/* Subtle metallic light sheen sweep on cards */
+.metal-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.metal-sheen::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 70%;
+  height: 100%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(209, 250, 229, 0.08) 45%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(209, 250, 229, 0.06) 55%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  pointer-events: none;
+  transition: left 0.7s ease;
+  z-index: 1;
+}
+
+.metal-sheen:hover::before {
+  left: 150%;
+}
+
+/* Form elements baseline in dark metallic emerald */
+input,
+select,
+textarea {
+  color-scheme: dark;
+}
+
+select option {
+  background: #0c2219;
+  color: #ecfdf5;
 }
 
 @keyframes spin {
@@ -135,24 +221,51 @@ body {
   animation: spin 0.9s linear infinite;
 }
 
+@keyframes float3d {
+  0%,
+  100% {
+    transform: translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotateX(3deg) rotateY(-2deg);
+  }
+}
+
+@keyframes metalPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 26px rgba(52, 211, 153, 0.55);
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(203, 213, 225, 0.5);
+  background: rgba(5, 16, 12, 0.8);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #3b82f6, #0ea5e9);
+  background: linear-gradient(180deg, #10b981, #047857);
   border-radius: 99px;
+  border: 1px solid rgba(110, 231, 183, 0.25);
 }
 
 @media (max-width: 1024px) {
   .portal-shell {
-    flex-direction: column;
     padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
     gap: 0.85rem;
+  }
+
+  .portal-main {
+    margin-left: 0;
+    width: 100%;
   }
 }

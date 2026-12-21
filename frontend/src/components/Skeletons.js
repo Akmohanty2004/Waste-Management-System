@@ -4,34 +4,34 @@ import { motion } from 'framer-motion';
 const ShimmerSweep = () => (
   <motion.div
     aria-hidden="true"
-    className="pointer-events-none absolute inset-y-0 -left-full w-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent skew-x-[-18deg]"
+    className="pointer-events-none absolute inset-y-0 -left-full w-1/2 bg-gradient-to-r from-transparent via-emerald-200/20 to-transparent skew-x-[-18deg]"
     animate={{ x: ['0%', '380%'] }}
-    transition={{ duration: 1.85, repeat: Infinity, ease: 'easeInOut' }}
+    transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
   />
 );
 
 export const SkeletonLine = ({ className = 'h-4 w-full rounded-full' }) => (
   <div
-    className={`animate-pulse bg-gradient-to-r from-sky-200/70 via-white/90 to-cyan-200/65 ${className}`}
+    className={`animate-pulse bg-gradient-to-r from-emerald-900/70 via-emerald-700/45 to-emerald-900/70 ${className}`}
   />
 );
 
 export const DashboardSkeleton = ({ showSidebar = false }) => {
   const kpiTones = [
-    'from-sky-50/90 to-white/75 border-b-4 border-b-blue-500/70',
-    'from-emerald-50/90 to-white/75 border-b-4 border-b-emerald-500/70',
-    'from-violet-50/90 to-white/75 border-b-4 border-b-violet-500/70',
-    'from-amber-50/90 to-white/75 border-b-4 border-b-amber-500/70',
+    'border-b-4 border-b-emerald-400/70',
+    'border-b-4 border-b-teal-400/70',
+    'border-b-4 border-b-lime-400/60',
+    'border-b-4 border-b-amber-400/70',
   ];
 
   const mainSkeleton = (
     <div className="flex flex-col gap-5 w-full" aria-busy="true" aria-label="Loading dashboard">
       {/* Hero Banner Skeleton */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/95 bg-white/75 p-5 sm:p-6 backdrop-blur-2xl shadow-glass">
+      <div className="brushed-metal-surface relative overflow-hidden rounded-3xl border border-emerald-300/20 p-5 sm:p-6 shadow-metal">
         <ShimmerSweep />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl animate-pulse bg-gradient-to-br from-blue-300/75 to-emerald-300/75" />
+            <div className="h-14 w-14 rounded-2xl animate-pulse bg-gradient-to-br from-emerald-700/70 to-teal-800/70" />
             <div className="flex flex-col gap-2.5">
               <SkeletonLine className="h-5 w-52 sm:w-72 rounded-xl" />
               <SkeletonLine className="h-3.5 w-40 sm:w-60 rounded-lg" />
@@ -39,21 +39,20 @@ export const DashboardSkeleton = ({ showSidebar = false }) => {
           </div>
           <div className="flex items-center gap-2.5">
             <SkeletonLine className="h-10 w-28 rounded-full" />
-            <SkeletonLine className="h-10 w-24 rounded-full" />
           </div>
         </div>
       </div>
 
-      {/* 4 KPI Glass Cards Skeleton */}
+      {/* 4 KPI Metal Cards Skeleton */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiTones.map((tone, idx) => (
           <div
             key={idx}
-            className={`relative overflow-hidden rounded-2xl border border-white/95 bg-gradient-to-br ${tone} p-5 backdrop-blur-xl shadow-glass`}
+            className={`brushed-metal-surface relative overflow-hidden rounded-2xl border border-emerald-300/20 ${tone} p-5 shadow-metal`}
           >
             <ShimmerSweep />
             <div className="flex items-center gap-4">
-              <div className="h-12 w-12 shrink-0 rounded-2xl animate-pulse bg-sky-200/80" />
+              <div className="h-12 w-12 shrink-0 rounded-2xl animate-pulse bg-emerald-800/80" />
               <div className="flex flex-1 flex-col gap-2">
                 <SkeletonLine className="h-3 w-24 rounded-md" />
                 <SkeletonLine className="h-7 w-20 rounded-lg" />
@@ -65,13 +64,13 @@ export const DashboardSkeleton = ({ showSidebar = false }) => {
       </div>
 
       {/* Funnel Pipeline Skeleton */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/95 bg-white/75 p-5 sm:p-6 backdrop-blur-2xl shadow-glass">
+      <div className="brushed-metal-surface relative overflow-hidden rounded-3xl border border-emerald-300/20 p-5 sm:p-6 shadow-metal">
         <ShimmerSweep />
         <SkeletonLine className="h-4 w-56 rounded-lg mb-5" />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {[0, 1, 2, 3, 4, 5].map((step) => (
-            <div key={step} className="flex flex-col items-center gap-2.5 rounded-2xl bg-white/60 p-3">
-              <div className="h-12 w-12 rounded-full animate-pulse bg-gradient-to-br from-sky-200 to-emerald-200" />
+            <div key={step} className="flex flex-col items-center gap-2.5 rounded-2xl border border-emerald-400/10 bg-[#05120d]/70 p-3">
+              <div className="h-12 w-12 rounded-full animate-pulse bg-gradient-to-br from-emerald-700 to-teal-800" />
               <SkeletonLine className="h-5 w-10 rounded-md" />
               <SkeletonLine className="h-3 w-20 rounded-md" />
             </div>
@@ -81,18 +80,18 @@ export const DashboardSkeleton = ({ showSidebar = false }) => {
 
       {/* Analytics + Table Split Skeleton */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="relative overflow-hidden rounded-3xl border border-white/95 bg-white/75 p-5 backdrop-blur-2xl shadow-glass lg:col-span-7">
+        <div className="brushed-metal-surface relative overflow-hidden rounded-3xl border border-emerald-300/20 p-5 shadow-metal lg:col-span-7">
           <ShimmerSweep />
           <SkeletonLine className="h-4 w-48 rounded-lg mb-4" />
-          <div className="h-56 w-full rounded-2xl animate-pulse bg-gradient-to-tr from-sky-100/80 via-white/70 to-emerald-100/80" />
+          <div className="h-56 w-full rounded-2xl animate-pulse bg-gradient-to-tr from-[#05120d] via-emerald-950/60 to-emerald-900/40" />
         </div>
 
-        <div className="relative overflow-hidden rounded-3xl border border-white/95 bg-white/75 p-5 backdrop-blur-2xl shadow-glass lg:col-span-5">
+        <div className="brushed-metal-surface relative overflow-hidden rounded-3xl border border-emerald-300/20 p-5 shadow-metal lg:col-span-5">
           <ShimmerSweep />
           <SkeletonLine className="h-4 w-40 rounded-lg mb-4" />
           <div className="flex flex-col gap-3">
             {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3 rounded-xl bg-white/60 px-3 py-2.5">
+              <div key={row} className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/10 bg-[#05120d]/70 px-3 py-2.5">
                 <SkeletonLine className="h-3.5 w-28 rounded-md" />
                 <SkeletonLine className="h-3.5 w-16 rounded-md" />
                 <SkeletonLine className="h-5 w-14 rounded-full" />
@@ -110,11 +109,11 @@ export const DashboardSkeleton = ({ showSidebar = false }) => {
 
   return (
     <div className="portal-shell">
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between rounded-3xl border border-white/95 bg-white/75 p-5 backdrop-blur-2xl shadow-glass relative overflow-hidden">
+      <aside className="brushed-metal-surface hidden lg:flex fixed left-4 top-4 bottom-4 w-[260px] flex-col justify-between rounded-3xl border border-emerald-300/20 p-5 shadow-metal overflow-hidden">
         <ShimmerSweep />
         <div className="flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl animate-pulse bg-sky-300/75" />
+            <div className="h-11 w-11 rounded-2xl animate-pulse bg-emerald-700/75" />
             <div className="flex flex-col gap-2">
               <SkeletonLine className="h-4 w-24 rounded-md" />
               <SkeletonLine className="h-2.5 w-20 rounded-md" />
@@ -139,7 +138,7 @@ export const DashboardSkeleton = ({ showSidebar = false }) => {
 
 export const ReportsListSkeleton = () => (
   <div className="flex flex-col gap-5 w-full" aria-busy="true" aria-label="Loading reports">
-    <div className="relative overflow-hidden rounded-3xl border border-white/95 bg-white/75 p-5 sm:p-6 backdrop-blur-2xl shadow-glass">
+    <div className="brushed-metal-surface relative overflow-hidden rounded-3xl border border-emerald-300/20 p-5 sm:p-6 shadow-metal">
       <ShimmerSweep />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
@@ -154,10 +153,10 @@ export const ReportsListSkeleton = () => (
       {[0, 1, 2].map((card) => (
         <div
           key={card}
-          className="relative overflow-hidden rounded-3xl border border-white/95 bg-white/80 p-4 backdrop-blur-2xl shadow-glass"
+          className="brushed-metal-surface relative overflow-hidden rounded-3xl border border-emerald-300/20 p-4 shadow-metal"
         >
           <ShimmerSweep />
-          <div className="h-44 w-full rounded-2xl animate-pulse bg-gradient-to-br from-sky-100 via-white to-emerald-100 mb-4" />
+          <div className="h-44 w-full rounded-2xl animate-pulse bg-gradient-to-br from-[#06150f] via-emerald-950/60 to-teal-900/50 mb-4" />
           <div className="flex items-center justify-between mb-3">
             <SkeletonLine className="h-4 w-24 rounded-md" />
             <SkeletonLine className="h-6 w-16 rounded-full" />
@@ -173,7 +172,7 @@ export const ReportsListSkeleton = () => (
 
 export const MapSkeleton = () => (
   <div
-    className="relative overflow-hidden flex flex-col justify-between rounded-2xl border border-white/95 bg-gradient-to-br from-sky-100/90 via-white/80 to-emerald-100/80 p-5 backdrop-blur-xl shadow-glass min-h-[380px] w-full"
+    className="brushed-metal-surface relative overflow-hidden flex flex-col justify-between rounded-2xl border border-emerald-300/20 p-5 shadow-metal min-h-[380px] w-full"
     aria-busy="true"
     aria-label="Loading map"
   >
@@ -183,7 +182,7 @@ export const MapSkeleton = () => (
       <SkeletonLine className="h-9 w-36 rounded-xl" />
     </div>
     <div className="flex flex-col items-center justify-center gap-3 py-10">
-      <div className="h-14 w-14 rounded-full animate-pulse bg-sky-300/75" />
+      <div className="h-14 w-14 rounded-full animate-pulse bg-emerald-700/75" />
       <SkeletonLine className="h-4 w-48 rounded-lg" />
       <SkeletonLine className="h-3 w-36 rounded-md" />
     </div>
@@ -197,14 +196,14 @@ export const MapSkeleton = () => (
 
 export const AuthSkeleton = () => (
   <div
-    className="relative min-h-screen flex items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-sky-100 via-cyan-50 to-emerald-100"
+    className="relative min-h-screen flex items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-[#040d09] via-[#091f16] to-[#05120d]"
     aria-busy="true"
     aria-label="Loading authentication"
   >
-    <div className="relative overflow-hidden w-full max-w-5xl rounded-[32px] border border-white/95 bg-white/75 backdrop-blur-2xl shadow-glass-lg grid grid-cols-1 lg:grid-cols-12">
+    <div className="brushed-metal-surface relative overflow-hidden w-full max-w-5xl rounded-[32px] border border-emerald-300/25 shadow-metal-lg grid grid-cols-1 lg:grid-cols-12">
       <ShimmerSweep />
-      <div className="hidden lg:flex lg:col-span-6 flex-col justify-between p-8 bg-gradient-to-br from-sky-500/15 to-emerald-400/15">
-        <div className="h-72 w-full rounded-2xl animate-pulse bg-white/70" />
+      <div className="hidden lg:flex lg:col-span-6 flex-col justify-between p-8 border-r border-emerald-300/15">
+        <div className="h-72 w-full rounded-2xl animate-pulse bg-emerald-950/70" />
         <div className="flex flex-col gap-3 mt-6">
           <SkeletonLine className="h-6 w-52 rounded-lg" />
           <SkeletonLine className="h-3.5 w-72 rounded-md" />

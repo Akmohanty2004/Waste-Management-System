@@ -1,12 +1,12 @@
 .tanstack-table-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.62));
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background: var(--metal-surface);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(110, 231, 183, 0.22);
   border-radius: 22px;
   padding: 1.35rem 1.5rem;
-  box-shadow: 0 14px 36px rgba(15, 76, 129, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  margin-bottom: 1.5rem;
+  box-shadow: var(--metal-shadow);
+  margin-bottom: 1.25rem;
 }
 
 .tanstack-table-header {
@@ -20,34 +20,35 @@
 
 .tanstack-table-title-group h3 {
   font-size: 1.05rem;
-  font-weight: 700;
-  color: #0f172a;
+  font-weight: 800;
+  color: #ecfdf5;
   margin: 0;
 }
 
 .tanstack-table-title-group p {
   font-size: 0.78rem;
-  color: #64748b;
+  color: #8fb4a3;
   margin: 0.2rem 0 0;
 }
 
 .tanstack-table-controls {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 
 .tanstack-filter-select {
   padding: 0.5rem 0.85rem;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(255, 255, 255, 0.85);
-  color: #1e293b;
+  border: 1px solid rgba(110, 231, 183, 0.24);
+  background: rgba(5, 16, 12, 0.88);
+  color: #ecfdf5;
   font-size: 0.8rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   outline: none;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 .tanstack-search-box {
@@ -59,32 +60,63 @@
 .tanstack-search-icon {
   position: absolute;
   left: 11px;
-  color: #64748b;
+  color: #6ee7b7;
   pointer-events: none;
 }
 
 .tanstack-search-box input {
   padding: 0.5rem 0.85rem 0.5rem 2.1rem;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(255, 255, 255, 0.85);
-  color: #0f172a;
+  border: 1px solid rgba(110, 231, 183, 0.24);
+  background: rgba(5, 16, 12, 0.88);
+  color: #ecfdf5;
   font-size: 0.82rem;
   min-width: 210px;
   outline: none;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
   transition: all 0.2s ease;
 }
 
+.tanstack-search-box input::placeholder {
+  color: rgba(143, 180, 163, 0.55);
+}
+
 .tanstack-search-box input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: #34d399;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.tanstack-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.82rem;
+  border-radius: 12px;
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(5, 150, 105, 0.38));
+  color: #a7f3d0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tanstack-export-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #052e16;
+}
+
+.tanstack-export-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .tanstack-table-scroll {
   overflow-x: auto;
-  border-radius: 14px;
-  border: 1px solid rgba(203, 213, 225, 0.55);
-  background: rgba(255, 255, 255, 0.55);
+  border-radius: 16px;
+  border: 1px solid rgba(110, 231, 183, 0.18);
+  background: rgba(4, 13, 10, 0.78);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
 }
 
 .tanstack-table {
@@ -95,13 +127,16 @@
 }
 
 .tanstack-table thead th {
-  background: rgba(241, 245, 249, 0.88);
-  color: #334155;
-  font-weight: 600;
-  padding: 0.78rem 0.9rem;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.7);
+  background: linear-gradient(180deg, rgba(20, 52, 40, 0.96), rgba(11, 31, 23, 0.96));
+  color: #a7f3d0;
+  font-weight: 700;
+  padding: 0.82rem 0.95rem;
+  border-bottom: 1px solid rgba(110, 231, 183, 0.2);
   white-space: nowrap;
   user-select: none;
+  text-transform: uppercase;
+  font-size: 0.71rem;
+  letter-spacing: 0.05em;
 }
 
 .tanstack-table thead th.sortable-th {
@@ -109,8 +144,8 @@
 }
 
 .tanstack-table thead th.sortable-th:hover {
-  background: rgba(226, 232, 240, 0.85);
-  color: #0f172a;
+  background: rgba(25, 65, 50, 0.96);
+  color: #ecfdf5;
 }
 
 .th-inner {
@@ -120,14 +155,14 @@
 }
 
 .sort-icon {
-  color: #64748b;
+  color: #6ee7b7;
   display: inline-flex;
 }
 
 .tanstack-table tbody td {
-  padding: 0.72rem 0.9rem;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.65);
-  color: #1e293b;
+  padding: 0.76rem 0.95rem;
+  border-bottom: 1px solid rgba(110, 231, 183, 0.1);
+  color: #e2e8f0;
   vertical-align: middle;
 }
 
@@ -136,13 +171,13 @@
 }
 
 .tanstack-table tbody tr:hover {
-  background: rgba(239, 246, 255, 0.75);
+  background: rgba(16, 185, 129, 0.1);
 }
 
 .tanstack-empty-cell {
   text-align: center;
-  padding: 2rem 1rem !important;
-  color: #64748b !important;
+  padding: 2.1rem 1rem !important;
+  color: #8fb4a3 !important;
   font-style: italic;
 }
 
@@ -157,8 +192,8 @@
 
 .tanstack-row-summary {
   font-size: 0.78rem;
-  color: #64748b;
-  font-weight: 500;
+  color: #8fb4a3;
+  font-weight: 600;
 }
 
 .tanstack-pagination {
@@ -172,11 +207,11 @@
   height: 30px;
   padding: 0 0.5rem;
   border-radius: 9px;
-  border: 1px solid rgba(203, 213, 225, 0.7);
-  background: rgba(255, 255, 255, 0.85);
-  color: #334155;
+  border: 1px solid rgba(110, 231, 183, 0.24);
+  background: rgba(5, 16, 12, 0.85);
+  color: #cbd5e1;
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -185,19 +220,19 @@
 }
 
 .page-btn:hover:not(:disabled):not(.active) {
-  background: #eff6ff;
-  border-color: #93c5fd;
-  color: #1d4ed8;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #34d399;
+  color: #ecfdf5;
 }
 
 .page-btn.active {
-  background: linear-gradient(135deg, #2563eb, #0ea5e9);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  background: linear-gradient(135deg, #34d399, #059669);
+  color: #052e16;
+  border-color: rgba(236, 253, 245, 0.5);
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.34);
 }
 
 .page-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }

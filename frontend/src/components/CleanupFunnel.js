@@ -29,7 +29,7 @@ const CleanupFunnel = ({
 
   return (
     <motion.div
-      className="funnel-glass-card ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+      className="funnel-glass-card metal-sheen"
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45 }}

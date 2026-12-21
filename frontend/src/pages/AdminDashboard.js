@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
   CheckCircle2,
@@ -24,12 +22,11 @@ import DataTable from '../components/DataTable';
 import AIChatbot from '../components/AIChatbot';
 import { AnimatedPage, MotionCard, AnimatedNumber } from '../components/MotionPrimitives';
 import { DashboardSkeleton } from '../components/Skeletons';
+import EcoImpactCard from '../components/EcoImpactCard';
 import './Dashboard.css';
 
 const AdminDashboard = () => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('commission');
   const isAdmin = user?.role === 'admin';
 
@@ -227,13 +224,13 @@ const AdminDashboard = () => {
         id: 'adminFee',
         accessorFn: (row) => (row.paymentAmount || 0) * 0.08,
         header: 'Admin (8%)',
-        cell: (i) => <span style={{ color: '#2563eb', fontWeight: 700 }}>{formatCurrency(i.getValue())}</span>,
+        cell: (i) => <span style={{ color: '#fde68a', fontWeight: 700 }}>{formatCurrency(i.getValue())}</span>,
       },
       {
         id: 'cleanerCash',
         accessorFn: (row) => (row.paymentAmount || 0) * 0.9,
         header: 'Cleaner (90%)',
-        cell: (i) => <span style={{ color: '#059669', fontWeight: 700 }}>{formatCurrency(i.getValue())}</span>,
+        cell: (i) => <span style={{ color: '#6ee7b7', fontWeight: 700 }}>{formatCurrency(i.getValue())}</span>,
       },
       {
         id: 'completedAt',
@@ -268,7 +265,7 @@ const AdminDashboard = () => {
     <AnimatedPage className="dashboard-container admin-dashboard">
       {/* Hero Banner */}
       <motion.div
-        className="glass-hero-banner ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+        className="glass-hero-banner"
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
@@ -294,30 +291,19 @@ const AdminDashboard = () => {
           <motion.button
             type="button"
             onClick={handleRefresh}
-            className="hero-action-pill"
+            className="hero-action-pill primary"
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.96 }}
           >
             <RefreshCw size={15} className={statsFetching ? 'spin' : ''} />
             <span>{statsFetching ? 'Syncing...' : 'Refresh Data'}</span>
           </motion.button>
-          <button
-            type="button"
-            onClick={() => {
-              queryClient.clear();
-              logout();
-              navigate('/', { replace: true });
-            }}
-            className="hero-action-pill"
-          >
-            Logout
-          </button>
         </div>
       </motion.div>
 
-      {/* 4 Top Colored Glass KPI Cards */}
+      {/* 4 Top Brushed-Metal 3D KPI Cards */}
       <div className="kpi-grid-4">
-        <MotionCard className="kpi-glass-card tone-blue ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.04} onClick={() => setActiveTab('reports')}>
+        <MotionCard className="kpi-glass-card tone-blue" delay={0.04} onClick={() => setActiveTab('reports')}>
           <div className="kpi-icon-orb">
             <FileText size={23} />
           </div>
@@ -330,7 +316,7 @@ const AdminDashboard = () => {
           </div>
         </MotionCard>
 
-        <MotionCard className="kpi-glass-card tone-emerald ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.08} onClick={() => setActiveTab('transactions')}>
+        <MotionCard className="kpi-glass-card tone-emerald" delay={0.08} onClick={() => setActiveTab('transactions')}>
           <div className="kpi-icon-orb">
             <CheckCircle2 size={23} />
           </div>
@@ -343,7 +329,7 @@ const AdminDashboard = () => {
           </div>
         </MotionCard>
 
-        <MotionCard className="kpi-glass-card tone-violet ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.12} onClick={() => setActiveTab('users')}>
+        <MotionCard className="kpi-glass-card tone-violet" delay={0.12} onClick={() => setActiveTab('users')}>
           <div className="kpi-icon-orb">
             <Users size={23} />
           </div>
@@ -356,7 +342,7 @@ const AdminDashboard = () => {
           </div>
         </MotionCard>
 
-        <MotionCard className="kpi-glass-card tone-amber ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.16} onClick={() => setActiveTab('commission')}>
+        <MotionCard className="kpi-glass-card tone-amber" delay={0.16} onClick={() => setActiveTab('commission')}>
           <div className="kpi-icon-orb">
             <IndianRupee size={23} />
           </div>
@@ -374,6 +360,12 @@ const AdminDashboard = () => {
 
       {/* Conversion Funnel */}
       <CleanupFunnel stages={funnelStages} />
+
+      {/* City-Wide Verified Eco & Carbon Impact */}
+      <EcoImpactCard
+        completedCount={stats?.totalJobs || 0}
+        label="City-Wide Verified Carbon & Waste Impact"
+      />
 
       {/* Dual Category Utilization & Top Cleaners Overview */}
       <div className="dual-analytics-grid">
@@ -400,7 +392,7 @@ const AdminDashboard = () => {
                   cy="54"
                   r={ringRadius}
                   fill="none"
-                  stroke="rgba(203, 213, 225, 0.5)"
+                  stroke="rgba(110, 231, 183, 0.16)"
                   strokeWidth="10"
                 />
                 <circle
@@ -417,7 +409,7 @@ const AdminDashboard = () => {
                 />
                 <defs>
                   <linearGradient id="cleanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#2563eb" />
+                    <stop offset="0%" stopColor="#6ee7b7" />
                     <stop offset="100%" stopColor="#10b981" />
                   </linearGradient>
                 </defs>
@@ -610,7 +602,7 @@ const AdminDashboard = () => {
                 return (
                   <MotionCard key={`${month._id.year}-${month._id.month}`} className="job-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3 style={{ margin: 0, color: '#0f172a' }}>
+                      <h3 style={{ margin: 0, color: '#ecfdf5' }}>
                         {new Date(month._id.year, month._id.month - 1).toLocaleString('default', {
                           month: 'long',
                         })}{' '}

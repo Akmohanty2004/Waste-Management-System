@@ -28,6 +28,7 @@ import DataTable from '../components/DataTable';
 import { AnimatedPage, MotionCard, AnimatedNumber } from '../components/MotionPrimitives';
 import { DashboardSkeleton } from '../components/Skeletons';
 import { CleanerLiveBroadcaster } from '../components/LiveCleanerTracker';
+import EcoImpactCard from '../components/EcoImpactCard';
 import './Dashboard.css';
 
 const CleanerDashboard = () => {
@@ -209,8 +210,8 @@ const CleanerDashboard = () => {
             completedJobs.length,
             rejectedJobs.length,
           ],
-          backgroundColor: ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981', '#ef4444'],
-          borderColor: '#ffffff',
+          backgroundColor: ['#2dd4bf', '#fbbf24', '#a3e635', '#10b981', '#ef4444'],
+          borderColor: '#0c2219',
           borderWidth: 3,
         },
       ],
@@ -232,7 +233,7 @@ const CleanerDashboard = () => {
         {
           label: 'Net Cleaner Payout (₹)',
           data: [potential, activeEscrow, waitingEscrow, earned],
-          backgroundColor: ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981'],
+          backgroundColor: ['#2dd4bf', '#fbbf24', '#a3e635', '#10b981'],
           borderRadius: 10,
         },
       ],
@@ -283,7 +284,7 @@ const CleanerDashboard = () => {
     <AnimatedPage className="dashboard-container cleaner-dashboard">
       {/* Hero Banner */}
       <motion.div
-        className="glass-hero-banner ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+        className="glass-hero-banner"
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
       >
@@ -314,7 +315,7 @@ const CleanerDashboard = () => {
 
       {/* 4 KPI Cards */}
       <div className="kpi-grid-4">
-        <MotionCard className="kpi-glass-card tone-emerald ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.04}>
+        <MotionCard className="kpi-glass-card tone-emerald" delay={0.04}>
           <div className="kpi-icon-orb">
             <Wallet size={22} />
           </div>
@@ -327,7 +328,7 @@ const CleanerDashboard = () => {
           </div>
         </MotionCard>
 
-        <MotionCard className="kpi-glass-card tone-blue ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.08} onClick={() => setActiveTab('available')}>
+        <MotionCard className="kpi-glass-card tone-blue" delay={0.08} onClick={() => setActiveTab('available')}>
           <div className="kpi-icon-orb">
             <Briefcase size={22} />
           </div>
@@ -340,7 +341,7 @@ const CleanerDashboard = () => {
           </div>
         </MotionCard>
 
-        <MotionCard className="kpi-glass-card tone-violet ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.12} onClick={() => setActiveTab('completed')}>
+        <MotionCard className="kpi-glass-card tone-violet" delay={0.12} onClick={() => setActiveTab('completed')}>
           <div className="kpi-icon-orb">
             <CheckCircle2 size={22} />
           </div>
@@ -353,7 +354,7 @@ const CleanerDashboard = () => {
           </div>
         </MotionCard>
 
-        <MotionCard className="kpi-glass-card tone-amber ring-1 ring-white/95 backdrop-blur-xl shadow-glass hover:shadow-glass-lg" delay={0.16}>
+        <MotionCard className="kpi-glass-card tone-amber" delay={0.16}>
           <div className="kpi-icon-orb">
             <Star size={22} />
           </div>
@@ -405,6 +406,11 @@ const CleanerDashboard = () => {
         stages={funnelStages}
       />
 
+      <EcoImpactCard
+        completedCount={completedJobs.length}
+        label="Your Field Hero Eco Impact"
+      />
+
       <div className="dual-analytics-grid">
         <motion.div className="glass-subcard" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
           <div className="subcard-head">
@@ -420,7 +426,7 @@ const CleanerDashboard = () => {
                 responsive: true,
                 maintainAspectRatio: false,
                 cutout: '62%',
-                plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+                plugins: { legend: { position: 'bottom', labels: { color: '#d1fae5', usePointStyle: true } } },
               }}
             />
           </div>
@@ -445,7 +451,10 @@ const CleanerDashboard = () => {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } },
+                scales: {
+                  y: { beginAtZero: true, grid: { color: 'rgba(110,231,183,0.12)' }, ticks: { color: '#9ec8b5' } },
+                  x: { grid: { display: false }, ticks: { color: '#9ec8b5' } },
+                },
               }}
             />
           </div>

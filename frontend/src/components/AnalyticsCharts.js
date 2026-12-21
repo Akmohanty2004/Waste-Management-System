@@ -158,12 +158,12 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
           wasteCounts.other,
         ],
         backgroundColor: [
-          'rgba(59, 130, 246, 0.82)',
-          'rgba(16, 185, 129, 0.82)',
-          'rgba(139, 92, 246, 0.82)',
-          'rgba(239, 68, 68, 0.82)',
-          'rgba(245, 158, 11, 0.82)',
-          'rgba(14, 165, 233, 0.82)',
+          'rgba(45, 212, 191, 0.85)',
+          'rgba(16, 185, 129, 0.88)',
+          'rgba(163, 230, 53, 0.82)',
+          'rgba(248, 113, 113, 0.82)',
+          'rgba(251, 191, 36, 0.86)',
+          'rgba(52, 211, 153, 0.85)',
         ],
         borderRadius: 10,
         borderSkipped: false,
@@ -203,8 +203,8 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
           distribution.totalUserPoints,
           distribution.totalCleanerPoints,
         ],
-        backgroundColor: ['#10b981', '#2563eb', '#f59e0b', '#8b5cf6'],
-        borderColor: '#ffffff',
+        backgroundColor: ['#10b981', '#d4af37', '#2dd4bf', '#a3e635'],
+        borderColor: '#0c2219',
         borderWidth: 3,
       },
     ],
@@ -216,13 +216,13 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
       {
         label: 'Transaction Volume (₹)',
         data: dailyData.totals,
-        backgroundColor: 'rgba(37, 99, 235, 0.14)',
-        borderColor: '#2563eb',
+        backgroundColor: 'rgba(52, 211, 153, 0.16)',
+        borderColor: '#34d399',
         borderWidth: 3,
         tension: 0.4,
         fill: true,
-        pointBackgroundColor: '#2563eb',
-        pointBorderColor: '#ffffff',
+        pointBackgroundColor: '#6ee7b7',
+        pointBorderColor: '#052e16',
         pointBorderWidth: 2,
         pointRadius: 5,
       },
@@ -281,8 +281,8 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
           monthlyStats && monthlyStats.length > 0
             ? [...monthlyStats].reverse().map((m) => (m.totalAmount * 8) / 100)
             : [0],
-        backgroundColor: 'rgba(37, 99, 235, 0.18)',
-        borderColor: '#2563eb',
+        backgroundColor: 'rgba(212, 175, 55, 0.18)',
+        borderColor: '#fbbf24',
         borderWidth: 3,
         tension: 0.35,
         fill: true,
@@ -297,16 +297,18 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
       legend: {
         position: 'top',
         labels: {
-          color: '#334155',
+          color: '#d1fae5',
           font: { size: 11, weight: '600' },
           usePointStyle: true,
           boxWidth: 9,
         },
       },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#f8fafc',
-        bodyColor: '#e2e8f0',
+        backgroundColor: 'rgba(6, 20, 15, 0.95)',
+        titleColor: '#ecfdf5',
+        bodyColor: '#a7f3d0',
+        borderColor: 'rgba(110, 231, 183, 0.35)',
+        borderWidth: 1,
         padding: 10,
         cornerRadius: 10,
       },
@@ -314,12 +316,12 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
     scales: {
       y: {
         beginAtZero: true,
-        grid: { color: 'rgba(148, 163, 184, 0.18)' },
-        ticks: { color: '#475569', font: { size: 11 } },
+        grid: { color: 'rgba(110, 231, 183, 0.12)' },
+        ticks: { color: '#9ec8b5', font: { size: 11 } },
       },
       x: {
         grid: { display: false },
-        ticks: { color: '#475569', font: { size: 11 } },
+        ticks: { color: '#9ec8b5', font: { size: 11 } },
       },
     },
   };
@@ -344,7 +346,7 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
         ...baseScaleOptions.scales.y,
         suggestedMax: 500,
         ticks: {
-          color: '#475569',
+          color: '#9ec8b5',
           callback: (val) => `₹${Number(val).toLocaleString('en-IN')}`,
         },
       },
@@ -358,12 +360,12 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
       x: {
         beginAtZero: true,
         suggestedMax: 5,
-        grid: { color: 'rgba(148, 163, 184, 0.18)' },
-        ticks: { color: '#475569', stepSize: 1 },
+        grid: { color: 'rgba(110, 231, 183, 0.12)' },
+        ticks: { color: '#9ec8b5', stepSize: 1 },
       },
       y: {
         grid: { display: false },
-        ticks: { color: '#334155', font: { weight: '600' } },
+        ticks: { color: '#d1fae5', font: { weight: '600' } },
       },
     },
   };
@@ -376,7 +378,7 @@ const AnalyticsCharts = ({ stats, monthlyStats = [], recentTransactions = [], re
       legend: {
         position: 'bottom',
         labels: {
-          color: '#334155',
+          color: '#d1fae5',
           font: { size: 11, weight: '600' },
           usePointStyle: true,
           padding: 12,

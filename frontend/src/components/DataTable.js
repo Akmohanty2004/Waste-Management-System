@@ -8,7 +8,15 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table/legacy';
 import { motion } from 'framer-motion';
-import { Search, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Search,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+} from 'lucide-react';
 import './DataTable.css';
 
 const DataTable = ({
@@ -56,6 +64,34 @@ const DataTable = ({
     },
   });
 
+  const handleExportCsv = () => {
+    const rows = table.getFilteredRowModel().rows;
+    if (!rows.length) return;
+
+    const headerLabels = columns.map((c) => `"${String(c.header || c.id || c.accessorKey || '').replace(/"/g, '""')}"`);
+    const csvLines = [headerLabels.join(',')];
+
+    rows.forEach((row) => {
+      const line = row.getVisibleCells().map((cell) => {
+        const val = cell.getValue();
+        const text = val === null || val === undefined ? '' : String(val);
+        return `"${text.replace(/"/g, '""')}"`;
+      });
+      csvLines.push(line.join(','));
+    });
+
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const safeTitle = (title || 'clean-india-data').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    link.download = `${safeTitle}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const currentPage = table.getState().pagination?.pageIndex || 0;
   const pageCount = table.getPageCount();
   const totalFiltered = table.getFilteredRowModel().rows.length;
@@ -64,7 +100,7 @@ const DataTable = ({
 
   return (
     <motion.div
-      className="tanstack-table-card glass-panel ring-1 ring-white/95 backdrop-blur-2xl shadow-glass"
+      className="tanstack-table-card glass-panel metal-sheen"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.42 }}
@@ -107,6 +143,17 @@ const DataTable = ({
               placeholder={searchPlaceholder}
             />
           </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={totalFiltered === 0}
+            className="tanstack-export-btn"
+            title="Export filtered rows as CSV"
+          >
+            <Download size={14} />
+            <span>CSV</span>
+          </button>
         </div>
       </div>
 

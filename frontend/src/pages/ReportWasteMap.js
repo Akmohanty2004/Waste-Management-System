@@ -222,6 +222,22 @@ const ReportWasteForm = () => {
                 <label>
                   <Coins size={15} /> Reward Amount (₹)
                 </label>
+                <div className="flex flex-wrap gap-1.5 mb-1">
+                  {[50, 100, 250, 500, 1000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setPaymentAmount(String(preset))}
+                      className={`rounded-full px-3 py-1 text-xs font-extrabold border transition ${
+                        Number(paymentAmount) === preset
+                          ? 'bg-emerald-500 text-emerald-950 border-emerald-200 shadow-sm'
+                          : 'bg-[#05140e]/85 text-emerald-200 border-emerald-300/25 hover:border-emerald-300/55'
+                      }`}
+                    >
+                      ₹{preset}
+                    </button>
+                  ))}
+                </div>
                 <input
                   type="number"
                   value={paymentAmount}
@@ -232,9 +248,30 @@ const ReportWasteForm = () => {
                   step="10"
                   required
                 />
+                {Number(paymentAmount) >= 10 && (
+                  <div className="mt-1 grid grid-cols-3 gap-2 rounded-2xl border border-emerald-300/20 bg-[#05140e]/85 p-2.5 text-center shadow-inner">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-emerald-300/75">Cleaner 90%</span>
+                      <strong className="text-xs font-extrabold text-emerald-300">
+                        ₹{Math.round(Number(paymentAmount) * 0.9)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-amber-300/75">Platform 8%</span>
+                      <strong className="text-xs font-extrabold text-amber-300">
+                        ₹{Math.round(Number(paymentAmount) * 0.08)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-teal-300/75">Eco Pts (Each)</span>
+                      <strong className="text-xs font-extrabold text-teal-300">
+                        +{Math.floor(Number(paymentAmount) * 0.01)} pt
+                      </strong>
+                    </div>
+                  </div>
+                )}
                 <small>
-                  Held in escrow and distributed (90% cleaner, 8% platform, 2% eco points) upon
-                  verification.
+                  Held in escrow and distributed automatically upon Before/After verification.
                 </small>
               </div>
 
@@ -298,8 +335,8 @@ const ReportWasteForm = () => {
               </motion.button>
 
               {createReportMutation.isPending && (
-                <div className="rounded-2xl border border-sky-200/80 bg-sky-50/80 p-3 space-y-2">
-                  <p className="text-[11px] font-extrabold text-sky-700">
+                <div className="rounded-2xl border border-emerald-400/30 bg-[#05140e]/90 p-3 space-y-2">
+                  <p className="text-[11px] font-extrabold text-emerald-300">
                     Uploading photo &amp; alerting nearby cleaners...
                   </p>
                   <SkeletonLine className="h-5 rounded-xl" />

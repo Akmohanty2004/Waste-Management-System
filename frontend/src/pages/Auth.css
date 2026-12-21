@@ -1,8 +1,9 @@
-/* Minimal autofill and subtle scroll polish complementing Tailwind CSS on Auth pages */
+/* Brushed metal autofill override matching dark anodized emerald inputs */
 .auth-input-field:-webkit-autofill,
 .auth-input-field:-webkit-autofill:hover,
 .auth-input-field:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 40px #ffffff inset;
-  -webkit-text-fill-color: #0f172a;
+  -webkit-box-shadow: 0 0 0 40px #06140f inset;
+  -webkit-text-fill-color: #ecfdf5;
+  caret-color: #6ee7b7;
   transition: background-color 5000s ease-in-out 0s;
 }

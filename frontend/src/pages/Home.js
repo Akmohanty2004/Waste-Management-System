@@ -18,10 +18,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { MotionCard, AnimatedNumber } from '../components/MotionPrimitives';
+import EcoImpactCard from '../components/EcoImpactCard';
 import './Home.css';
 
 const Home = () => {
-  const { user, logout, clearJustLoggedOut } = useAuth();
+  const { user, clearJustLoggedOut } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -48,8 +49,8 @@ const Home = () => {
       num: '02',
       icon: Sparkles,
       tone: 'amber',
-      title: 'Cleaner Accepts Job',
-      desc: 'Nearby cleaners track locations in real time and accept cleanup jobs with one tap.',
+      title: 'Live Cleaner Alert',
+      desc: 'Cleaners get instant top popup notifications and accept cleanup jobs with live GPS tracking.',
     },
     {
       num: '03',
@@ -73,9 +74,9 @@ const Home = () => {
       title: 'Waste Reporters',
       tone: 'blue',
       points: [
-        'Report waste spots with live GPS tracking & photo proof',
-        'Full escrow refund protection if rejected or cancelled',
-        'Earn 1% eco reward points on every verified cleanup',
+        'Report waste spots with live GPS tracking & split calculator',
+        'Track assigned cleaner location live on interactive map',
+        'Earn 1% eco reward points & export reports to CSV',
       ],
       cta: 'Login as Reporter',
     },
@@ -84,9 +85,9 @@ const Home = () => {
       title: 'Verified Cleaners',
       tone: 'emerald',
       points: [
-        'Track nearby jobs on interactive live map with distance',
-        'Receive 90% direct wallet payout upon approval',
-        'Build 5-star ratings and redeem points for cash',
+        'Instant popup alerts when any new waste report arrives',
+        'Broadcast live GPS coordinates & earn 90% cash payout',
+        'Build 5-star ratings and redeem points for wallet cash',
       ],
       cta: 'Login as Cleaner',
     },
@@ -95,9 +96,9 @@ const Home = () => {
       title: 'City Administrators',
       tone: 'violet',
       points: [
-        '6-stage cleanup conversion funnel & radial metrics',
+        '6-stage cleanup conversion funnel & carbon impact telemetry',
         'Interactive multi-chart analytics & AI Assistant',
-        'Searchable TanStack data matrices for users & payouts',
+        'Searchable TanStack data matrices with CSV export',
       ],
       cta: 'Admin Portal',
     },
@@ -112,9 +113,9 @@ const Home = () => {
       />
       <div className="home-bg-scrim" aria-hidden="true" />
 
-      {/* Top Frosted Glass Navbar */}
+      {/* Public Landing Navbar */}
       <motion.header
-        className="home-navbar ring-1 ring-white/90 backdrop-blur-2xl shadow-glass"
+        className="home-navbar"
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
@@ -123,43 +124,34 @@ const Home = () => {
           <Link to="/" className="home-brand">
             <motion.div
               className="home-brand-orb"
-              whileHover={{ rotate: 15, scale: 1.08 }}
+              whileHover={{ rotate: 18, scale: 1.08 }}
             >
               <Recycle size={22} />
             </motion.div>
             <div>
               <span className="home-brand-title">CLEAN INDIA</span>
-              <span className="home-brand-sub">Smart Eco Waste Portal</span>
+              <span className="home-brand-sub">Brushed Eco-Metal Portal</span>
             </div>
           </Link>
 
           <nav className="home-nav-links" aria-label="Landing sections">
             <a href="#how-it-works">How It Works</a>
             <a href="#roles">Roles</a>
-            <a href="#analytics-preview">Analytics</a>
+            <a href="#eco-impact">Eco Impact</a>
           </nav>
 
           <div className="home-nav-actions">
             {user ? (
-              <>
-                <motion.button
-                  type="button"
-                  onClick={handleDashboardClick}
-                  className="home-btn primary"
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  <LayoutDashboard size={16} />
-                  <span>Open Dashboard</span>
-                </motion.button>
-                <button
-                  type="button"
-                  onClick={() => logout()}
-                  className="home-btn ghost"
-                >
-                  Logout
-                </button>
-              </>
+              <motion.button
+                type="button"
+                onClick={handleDashboardClick}
+                className="home-btn primary"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
+              >
+                <LayoutDashboard size={16} />
+                <span>Open Dashboard</span>
+              </motion.button>
             ) : (
               <>
                 <Link to="/login" className="home-btn ghost">
@@ -180,21 +172,21 @@ const Home = () => {
       <section className="home-hero">
         <div className="home-hero-grid">
           <motion.div
-            className="home-hero-copy glass-hero-card ring-1 ring-white/95 backdrop-blur-2xl shadow-glass-lg"
+            className="home-hero-copy glass-hero-card metal-sheen"
             initial={{ opacity: 0, x: -24 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span className="home-eyebrow shadow-sm ring-1 ring-sky-300/60">
-              🌱 Civic Eco Tech • Live GPS Tracking • Escrow Verified
+            <span className="home-eyebrow">
+              ⚡ Smart Eco-Metal Tech • Live GPS Tracking • Escrow Verified
             </span>
             <h1>
               Keep Every Neighborhood <span>Spotless &amp; Rewarding</span>
             </h1>
             <p className="home-hero-desc">
-              Clean India connects citizens, local cleaners, and city administrators on one
-              crystal-glass platform. Pinpoint waste with live location tracking, verify
-              before-and-after cleanups, and unlock transparent rewards.
+              Clean India unites citizens, local cleaners, and city administrators on one
+              ultra-realistic 3D emerald-metal command platform. Pinpoint waste with live GPS
+              tracking, verify cleanups, and unlock transparent rewards.
             </p>
 
             <div className="home-hero-ctas">
@@ -249,14 +241,14 @@ const Home = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.12 }}
           >
-            <div className="home-showcase-card ring-1 ring-white/95 backdrop-blur-2xl shadow-glass-lg">
+            <MotionCard className="home-showcase-card" hoverLift={-6}>
               <div className="home-showcase-art-wrap">
                 <motion.img
                   src="/images/login-eco-visual.jpg"
                   alt="Clean India Smart Recycling Ecosystem"
                   className="home-showcase-photo"
-                  animate={{ scale: [1, 1.03, 1] }}
-                  transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+                  animate={{ scale: [1, 1.04, 1] }}
+                  transition={{ duration: 7.5, repeat: Infinity, ease: 'easeInOut' }}
                 />
                 <motion.div
                   className="home-float-badge top-left"
@@ -278,18 +270,18 @@ const Home = () => {
               <div className="home-showcase-footer">
                 <div className="home-showcase-chips">
                   <span className="home-floating-chip">
-                    <MapPin size={14} />
+                    <MapPin size={13} />
                     Interactive Map
                   </span>
                   <span className="home-floating-chip">
-                    <ShieldCheck size={14} />
+                    <ShieldCheck size={13} />
                     MongoDB Atlas Sync
                   </span>
                 </div>
-                <h3>Crystal-Glass City Cleanliness</h3>
+                <h3>Anodized Emerald City Grid</h3>
                 <p>Real-time telemetry, escrow payouts, and multi-role verification.</p>
               </div>
-            </div>
+            </MotionCard>
           </motion.div>
         </div>
       </section>
@@ -306,7 +298,7 @@ const Home = () => {
           {steps.map((step, i) => {
             const Icon = step.icon;
             return (
-              <MotionCard key={step.num} className={`home-step-card tone-${step.tone} ring-1 ring-white/90 backdrop-blur-xl shadow-glass hover:shadow-glass-lg transition-shadow`} delay={i * 0.08}>
+              <MotionCard key={step.num} className={`home-step-card tone-${step.tone}`} delay={i * 0.08}>
                 <div className="home-step-top">
                   <span className={`home-step-icon tone-${step.tone}`}>
                     <Icon size={22} />
@@ -331,7 +323,7 @@ const Home = () => {
 
         <div className="home-roles-grid">
           {roles.map((r, i) => (
-            <MotionCard key={r.title} className={`home-role-card tone-${r.tone} ring-1 ring-white/90 backdrop-blur-xl shadow-glass hover:shadow-glass-lg transition-shadow`} delay={i * 0.08}>
+            <MotionCard key={r.title} className={`home-role-card tone-${r.tone}`} delay={i * 0.08}>
               <span className="home-role-badge">{r.badge}</span>
               <h3>{r.title}</h3>
               <ul>
@@ -354,15 +346,17 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Analytics Preview Callout */}
-      <section id="analytics-preview" className="home-section">
-        <MotionCard className="home-banner-cta ring-1 ring-white/95 backdrop-blur-2xl shadow-glass-lg" hoverLift={-3}>
+      {/* Live Carbon Preview & CTA */}
+      <section id="eco-impact" className="home-section space-y-6">
+        <EcoImpactCard completedCount={12} label="Illustrative 12-Cleanup Carbon Offset Milestone" />
+
+        <MotionCard className="home-banner-cta" hoverLift={-3}>
           <div className="home-banner-cta-copy">
             <span className="section-tag">Ready to Start?</span>
             <h2>Experience Real-Time Cleanup Analytics</h2>
             <p>
-              Log in to explore interactive Chart.js visualizations, TanStack data tables,
-              live GPS location tracking, and Before/After verification queues.
+              Log in to explore interactive Chart.js visualizations, TanStack data tables with CSV
+              export, live GPS location tracking, and Before/After verification queues.
             </p>
           </div>
           <div className="home-banner-cta-btns">
@@ -379,7 +373,7 @@ const Home = () => {
       </section>
 
       <footer className="home-footer">
-        <p>© {new Date().getFullYear()} Clean India Waste Management System • Smart Eco Telemetry</p>
+        <p>© {new Date().getFullYear()} Clean India Waste Management System • Brushed Eco-Metal Telemetry</p>
       </footer>
     </div>
   );

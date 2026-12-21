@@ -9,6 +9,8 @@
       sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    color: #ecfdf5;
+    background-color: #06120d;
   }
 
   code {
@@ -17,24 +19,59 @@
 }
 
 @layer components {
-  .tw-crystal-card {
-    @apply rounded-3xl border border-white/95 bg-white/80 backdrop-blur-2xl shadow-glass;
+  .tw-metal-card {
+    @apply relative overflow-hidden rounded-3xl border border-emerald-300/20 bg-gradient-to-br from-[#143328]/95 via-[#0d231b]/95 to-[#071510]/95 backdrop-blur-xl shadow-metal;
   }
 
-  .tw-crystal-pill {
-    @apply inline-flex items-center gap-2 rounded-full border border-white/90 bg-white/80 px-3.5 py-1.5 text-xs font-extrabold text-sky-700 backdrop-blur-md shadow-sm;
+  .tw-metal-pill {
+    @apply inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-950/70 px-3.5 py-1.5 text-xs font-extrabold text-emerald-200 backdrop-blur-md shadow-inner;
   }
 
-  .tw-crystal-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/25 transition-all hover:-translate-y-0.5 hover:shadow-xl;
+  .tw-metal-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-300/40 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 px-5 py-2.5 text-sm font-extrabold text-emerald-950 shadow-metal-glow transition-all hover:-translate-y-0.5 hover:brightness-110;
+  }
+
+  .tw-metal-well {
+    @apply rounded-2xl border border-emerald-400/15 bg-[#06130e]/85 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)];
   }
 }
 
-/* Prevent Tailwind Preflight max-width: 100% from distorting Leaflet map tiles & markers */
+/* Realistic brushed-metal horizontal grain texture utility */
+.brushed-metal-surface {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(110, 231, 183, 0.018) 0px,
+      rgba(0, 0, 0, 0.04) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    linear-gradient(145deg, rgba(22, 52, 41, 0.92) 0%, rgba(12, 31, 24, 0.95) 52%, rgba(7, 20, 15, 0.97) 100%);
+}
+
+/* Preserve Leaflet tiles & marker scaling against Tailwind Preflight */
 .leaflet-container img,
 .leaflet-tile,
 .leaflet-marker-icon,
 .leaflet-marker-shadow {
   max-width: none !important;
   max-height: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: linear-gradient(145deg, #102a20, #081812) !important;
+  color: #ecfdf5 !important;
+  border: 1px solid rgba(110, 231, 183, 0.35) !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55) !important;
+}
+
+.leaflet-popup-tip {
+  background: #0c2219 !important;
 }
